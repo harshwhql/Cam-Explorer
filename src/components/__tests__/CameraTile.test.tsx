@@ -211,4 +211,20 @@ describe('CameraTile motion', () => {
     );
     expect(screen.getByText('MOTION')).toBeTruthy();
   });
+
+  it('shows the last-motion age when idle', async () => {
+    await renderTile({ lastSeenLabel: '14m' });
+    expect(screen.getByText('14m')).toBeTruthy();
+  });
+
+  it('hides the last-motion age while motion is live (the MOTION pill speaks instead)', async () => {
+    await renderTile({ lastSeenLabel: '14m', motion: true });
+    expect(screen.queryByText('14m')).toBeNull();
+    expect(screen.getByText('MOTION')).toBeTruthy();
+  });
+
+  it('shows no age badge when there is no history', async () => {
+    await renderTile();
+    expect(screen.queryByText(/^\d+[mh]$/)).toBeNull();
+  });
 });

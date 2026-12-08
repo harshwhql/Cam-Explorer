@@ -49,6 +49,21 @@ export function formatRelative(ms: number, now: number, clock: ClockOptions): st
   return `${then.getDate()} ${months[then.getMonth()]} ${time}`;
 }
 
+/**
+ * Ultra-compact age for dense badges: "now", "3m", "2h". Returns '' when the time is in the
+ * future or older than `maxMs` (default 24 h), so a tile can hide a stale badge.
+ */
+export function formatAgoShort(ms: number, now: number, maxMs = 24 * 60 * 60 * 1000): string {
+  const diff = now - ms;
+  if (diff < 0 || diff > maxMs) return '';
+  const sec = Math.floor(diff / 1000);
+  if (sec < 45) return 'now';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  return `${hr}h`;
+}
+
 /** Duration like "4s", "2m 10s", "1h 3m". For short episodes. */
 export function formatDuration(ms: number): string {
   const sec = Math.max(0, Math.round(ms / 1000));

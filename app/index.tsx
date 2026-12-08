@@ -8,12 +8,12 @@ import { CameraTile } from '@/components/CameraTile';
 import { EmptyState } from '@/components/EmptyState';
 import { PinGate } from '@/components/PinGate';
 import { QuickSwitch } from '@/components/QuickSwitch';
-import { formatClock } from '@/core/format';
+import { formatAgoShort, formatClock } from '@/core/format';
 import { sortByActivity } from '@/core/arrange';
 import { groupCameraCount, visibleCameras } from '@/core/groups';
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
-import { recentMotionCount } from '@/core/motionLog';
+import { lastMotionByCamera, recentMotionCount } from '@/core/motionLog';
 import { cameraIdsWithActivity } from '@/core/activityStats';
 import type { Camera, GridLayout } from '@/core/types';
 import { useAppActive, useNow, useScreenFocused } from '@/hooks/lifecycle';
@@ -64,6 +64,16 @@ function LiveScreen() {
   const nowTick = useNow(30000);
   const recentMotion = useMemo(() => recentMotionCount(motionLog, nowTick, RECENT_WINDOW_MS), [motionLog, nowTick]);
   const recentCameraIds = useMemo(() => cameraIdsWithActivity(motionLog), [motionLog]);
+  const lastSeenById = useMemo(() => lastMotionByCamera(motionLog), [motionLog]);
+  const lastSeenLabel = useCallback(
+    (id: string): string | undefined => {
+      if (!settings.motionAware) return undefined;
+      const seen = lastSeenById[id];
+      if (seen === undefined) return undefined;
+      return formatAgoShort(seen, nowTick) || undefined;
+    },
+    [settings.motionAware, lastSeenById, nowTick],
+  );
 
   // Tiles beyond the hardware-decoder budget fall back to snapshots, so every layout is usable.
   const layouts = GRID_LAYOUTS;
@@ -307,6 +317,7 @@ function LiveScreen() {
                       onFix={fixCamera}
                       mode={liveIds.has(cam.id) ? 'live' : 'snapshot'}
                       motion={!!motion[cam.id]}
+                      lastSeenLabel={lastSeenLabel(cam.id)}
                       favorite={settings.favorites.includes(cam.id)}
                       fill={settings.gridFill}
                       snapshotIntervalMs={snapshotEvery}

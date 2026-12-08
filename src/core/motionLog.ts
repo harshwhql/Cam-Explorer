@@ -89,6 +89,20 @@ export function recentMotionCount(log: MotionEvent[], now: number, windowMs: num
   return log.reduce((n, e) => n + (e.start >= since ? 1 : 0), 0);
 }
 
+/**
+ * Most recent time motion was *seen* per camera (ms): the latest episode end, or its start if
+ * still open. Keyed by cameraId. For the grid's "last motion" badge.
+ */
+export function lastMotionByCamera(log: MotionEvent[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of log) {
+    const seen = e.end ?? e.start;
+    const prev = out[e.cameraId];
+    if (prev === undefined || seen > prev) out[e.cameraId] = seen;
+  }
+  return out;
+}
+
 /** Validate a persisted log (untrusted). */
 export function sanitizeMotionLog(raw: unknown, cap = MOTION_LOG_CAP): MotionEvent[] {
   if (!Array.isArray(raw)) return [];

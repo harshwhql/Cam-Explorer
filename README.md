@@ -30,8 +30,9 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
 - Self-healing streams: auto-reconnect, frozen-stream detection, network recovery
 - Adapts to each device's hardware: tiles beyond its video-decoder limit refresh as snapshots,
   and the selected tile always plays live
-- Motion aware: cameras with motion are highlighted (pulsing) and get live video first; optional
-  pop-up window on motion while you watch something else
+- Motion aware: cameras with motion are highlighted (pulsing) and get live video first; idle tiles
+  show a compact "last motion" age (e.g. 11m) from the local history; optional pop-up window on
+  motion while you watch something else
 - **Active cameras first** (optional): reorder the live grid so cameras with motion float to the front
 - Favourites, custom camera order, digital zoom, number-key camera jump, picture-in-picture
 - Display options: letterbox or fill-and-crop tiles, 12/24-hour clock with optional seconds

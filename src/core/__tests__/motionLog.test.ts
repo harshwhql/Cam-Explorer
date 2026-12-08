@@ -1,5 +1,6 @@
 import type { MotionMap } from '../motion';
 import {
+  lastMotionByCamera,
   pruneMotionLog,
   recentFirst,
   recentMotionCount,
@@ -88,6 +89,15 @@ describe('helpers', () => {
   it('pruneMotionLog returns the same array when nothing is dropped', () => {
     const out = pruneMotionLog(log, 6000, 100_000);
     expect(out).toBe(log);
+  });
+
+  it('lastMotionByCamera takes the latest seen time per camera (end, or start if open)', () => {
+    const many: MotionEvent[] = [
+      { id: 'a', cameraId: 'd1:1', start: 1000, end: 2000 },
+      { id: 'b', cameraId: 'd1:1', start: 4000, end: 5000 }, // newer for d1:1
+      { id: 'c', cameraId: 'd1:2', start: 9000, end: null }, // open → uses start
+    ];
+    expect(lastMotionByCamera(many)).toEqual({ 'd1:1': 5000, 'd1:2': 9000 });
   });
 });
 
