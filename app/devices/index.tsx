@@ -47,6 +47,9 @@ function DevicesScreen() {
         <Button label="Add CP Plus / Dahua" icon="plus" onPress={() => router.push('/devices/edit?kind=dahua')} />
         <Button label="Add RTSP URL" icon="link-variant" onPress={() => router.push('/devices/edit?kind=rtsp')} />
         <Button label="Arrange cameras" icon="sort" variant="ghost" onPress={() => router.push('/cameras')} />
+        {devices.length > 0 ? (
+          <Button label="Device health" icon="heart-pulse" variant="ghost" onPress={() => router.push('/health')} />
+        ) : null}
       </View>
 
       {exposed.length > 0 ? (

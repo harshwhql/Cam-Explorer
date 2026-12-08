@@ -102,6 +102,8 @@ export function sanitizeSettings(raw: unknown): Settings {
     showSeconds: bool(raw.showSeconds, DEFAULT_SETTINGS.showSeconds),
     tourEnabled: bool(raw.tourEnabled, DEFAULT_SETTINGS.tourEnabled),
     tourIntervalSec: clamp(raw.tourIntervalSec, 5, 300, DEFAULT_SETTINGS.tourIntervalSec),
+    fullscreenCycle: bool(raw.fullscreenCycle, DEFAULT_SETTINGS.fullscreenCycle),
+    cycleIntervalSec: clamp(raw.cycleIntervalSec, 3, 120, DEFAULT_SETTINGS.cycleIntervalSec),
     stallTimeoutSec: clamp(raw.stallTimeoutSec, 3, 60, DEFAULT_SETTINGS.stallTimeoutSec),
     motionAware: bool(raw.motionAware, DEFAULT_SETTINGS.motionAware),
     motionPopup: bool(raw.motionPopup, DEFAULT_SETTINGS.motionPopup),

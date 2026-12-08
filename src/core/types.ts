@@ -79,6 +79,10 @@ export interface Settings {
   showSeconds: boolean;
   tourEnabled: boolean;
   tourIntervalSec: number;
+  /** Full screen: auto-advance to the next camera when idle. */
+  fullscreenCycle: boolean;
+  /** Seconds each camera is shown when full-screen cycling. */
+  cycleIntervalSec: number;
   stallTimeoutSec: number;
   /** Highlight cameras with motion and give them the live video decoders first. */
   motionAware: boolean;
@@ -109,6 +113,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showSeconds: false,
   tourEnabled: false,
   tourIntervalSec: 15,
+  fullscreenCycle: false,
+  cycleIntervalSec: 10,
   stallTimeoutSec: 8,
   motionAware: true,
   motionPopup: false,

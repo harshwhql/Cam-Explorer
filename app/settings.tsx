@@ -84,6 +84,8 @@ function SettingsScreen() {
       <ListRow title="Arrange cameras" subtitle="Favourites and order in the grid" icon="sort" onPress={() => router.push('/cameras')} />
       <ListRow title="Camera groups" subtitle="Filter the grid by group (e.g. Perimeter, Indoors)" icon="folder-multiple-outline" onPress={() => router.push('/groups')} />
       <ListRow title="Recent activity" subtitle="Local motion history on this device" icon="motion-sensor" onPress={() => router.push('/activity')} />
+      <ListRow title="Device health" subtitle="Check which recorders are online right now" icon="heart-pulse" onPress={() => router.push('/health')} />
+      <ListRow title="Backup & transfer" subtitle="Copy your setup to another TV (no passwords)" icon="database-export-outline" onPress={() => router.push('/transfer')} />
 
       <SectionTitle>Motion</SectionTitle>
       <ToggleRow
@@ -121,10 +123,10 @@ function SettingsScreen() {
         </View>
       ) : null}
 
-      <SectionTitle>Tour</SectionTitle>
+      <SectionTitle>Tour &amp; cycle</SectionTitle>
       <ToggleRow
         label="Tour mode"
-        description="Automatically cycle through pages of cameras when nobody touches the remote"
+        description="Automatically cycle through pages of cameras in the grid when nobody touches the remote"
         value={settings.tourEnabled}
         onChange={(v) => update({ tourEnabled: v })}
       />
@@ -137,6 +139,22 @@ function SettingsScreen() {
           step={5}
           suffix="s"
           onChange={(v) => update({ tourIntervalSec: v })}
+        />
+      ) : null}
+      <ToggleRow
+        label="Auto-cycle in full screen"
+        description="When watching one camera full screen, move to the next on a timer until you touch the remote"
+        value={settings.fullscreenCycle}
+        onChange={(v) => update({ fullscreenCycle: v })}
+      />
+      {settings.fullscreenCycle ? (
+        <Stepper
+          label="Show each camera for"
+          value={settings.cycleIntervalSec}
+          min={3}
+          max={120}
+          suffix="s"
+          onChange={(v) => update({ cycleIntervalSec: v })}
         />
       ) : null}
 
