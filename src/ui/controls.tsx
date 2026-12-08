@@ -1,9 +1,19 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
 
 import { Focusable } from './Focusable';
-import { colors, radius, space, type } from './theme';
+import { colors, elevation, fill, radius, space, type } from './theme';
 
 export type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -128,6 +138,35 @@ export function TextField({
         style={[styles.input, focused && styles.inputFocused, !!error && styles.inputError]}
       />
       {error ? <Text style={styles.fieldError}>{error}</Text> : hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** A single-line search input with a leading icon. */
+export function SearchField({
+  style,
+  ...input
+}: TextInputProps & { style?: StyleProp<ViewStyle> }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.search, focused && styles.searchFocused, style]}>
+      <Icon name="magnify" size={20} color={focused ? colors.text : colors.textDim} />
+      <TextInput
+        placeholderTextColor={colors.textFaint}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="go"
+        {...input}
+        onFocus={(e) => {
+          setFocused(true);
+          input.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          input.onBlur?.(e);
+        }}
+        style={styles.searchInput}
+      />
     </View>
   );
 }
@@ -283,6 +322,117 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
   return <Text style={styles.section}>{children}</Text>;
 }
 
+/** A pill-shaped selectable filter/toggle. Used for group filters and compact choices. */
+export function Chip({
+  label,
+  icon,
+  count,
+  selected,
+  onPress,
+  onFocus,
+  hasTVPreferredFocus,
+  testID,
+  accessibilityLabel,
+}: {
+  label: string;
+  icon?: IconName;
+  count?: number;
+  selected?: boolean;
+  onPress?: () => void;
+  onFocus?: () => void;
+  hasTVPreferredFocus?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <Focusable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      onFocus={onFocus}
+      hasTVPreferredFocus={hasTVPreferredFocus}
+      lift={1}
+      style={(focused) => [styles.chip, selected && styles.chipSelected, focused && styles.chipFocused]}
+    >
+      {(focused) => {
+        const fg = focused ? colors.bg : selected ? colors.text : colors.textDim;
+        return (
+          <>
+            {icon ? <Icon name={icon} size={15} color={fg} /> : null}
+            <Text style={[styles.chipText, { color: fg }]} numberOfLines={1}>
+              {label}
+            </Text>
+            {count !== undefined ? (
+              <Text style={[styles.chipCount, { color: fg, opacity: focused ? 0.7 : 0.9 }]}>{count}</Text>
+            ) : null}
+          </>
+        );
+      }}
+    </Focusable>
+  );
+}
+
+/** Horizontally scrolling row of chips (groups can overflow the screen). */
+export function ChipRow({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={style}
+      contentContainerStyle={styles.chipRow}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** A raised surface container. */
+export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+/** A small rounded icon chip, matching the list-row icon style. */
+export function IconBadge({ icon, color = colors.accent, size = 40 }: { icon: IconName; color?: string; size?: number }) {
+  return (
+    <View style={[styles.iconBadge, { width: size, height: size, backgroundColor: withAlpha(color, 0.16) }]}>
+      <Icon name={icon} size={size * 0.52} color={color} />
+    </View>
+  );
+}
+
+/**
+ * A dimmed full-screen overlay with a content panel. Tapping the backdrop calls onClose.
+ * Built without RN's Modal so D-pad focus stays inside the current navigator on TV.
+ */
+export function Overlay({
+  children,
+  onClose,
+  align = 'top',
+}: {
+  children: React.ReactNode;
+  onClose?: () => void;
+  align?: 'top' | 'center';
+}) {
+  return (
+    <View style={styles.overlayRoot} pointerEvents="box-none">
+      <Pressable style={styles.overlayBackdrop} onPress={onClose} accessibilityLabel="Dismiss" />
+      <View style={[styles.overlayPanelWrap, align === 'center' && styles.overlayCenter]} pointerEvents="box-none">
+        <View style={styles.overlayPanel}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+function withAlpha(hex: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1]!, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
 export function Banner({ tone = 'warn', icon, text }: { tone?: 'warn' | 'danger' | 'info'; icon?: IconName; text: string }) {
   const c = tone === 'danger' ? colors.danger : tone === 'info' ? colors.accent : colors.warn;
   return (
@@ -389,4 +539,63 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   bannerText: { fontSize: type.label, flex: 1 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+    minHeight: 36,
+  },
+  chipSelected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  chipFocused: { backgroundColor: colors.focus, borderColor: colors.focus },
+  chipText: { fontSize: type.label, fontWeight: '700' },
+  chipCount: {
+    fontSize: type.caption,
+    fontWeight: '800',
+    marginLeft: 1,
+  },
+  chipRow: { flexDirection: 'row', gap: space.sm, paddingVertical: 2, paddingRight: space.lg },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    gap: space.xs,
+    ...elevation.card,
+  },
+  iconBadge: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    minHeight: 48,
+  },
+  searchFocused: { borderColor: colors.accent, backgroundColor: colors.surfaceHover },
+  searchInput: { flex: 1, color: colors.text, fontSize: type.subtitle, paddingVertical: space.sm, minHeight: 44 },
+  overlayRoot: { ...fill, zIndex: 50 },
+  overlayBackdrop: { ...fill, backgroundColor: 'rgba(5,7,10,0.8)' },
+  overlayPanelWrap: { flex: 1, alignItems: 'center', paddingHorizontal: space.lg, paddingTop: space.xxl },
+  overlayCenter: { justifyContent: 'center', paddingTop: 0 },
+  overlayPanel: {
+    width: '100%',
+    maxWidth: 640,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.lg,
+    gap: space.md,
+    ...elevation.overlay,
+  },
 });

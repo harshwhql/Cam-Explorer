@@ -36,6 +36,8 @@ export default function CameraScreen() {
 
   const [index, setIndex] = useState(() => Math.max(0, cameras.findIndex((c) => c.id === id)));
   const [muted, setMuted] = useState(true);
+  const [cycling, setCycling] = useState(settings.fullscreenCycle);
+  const lastInteract = useRef(0);
   const [overlay, setOverlay] = useState(true);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -73,6 +75,7 @@ export default function CameraScreen() {
   }, [ptzMode]);
 
   const poke = useCallback(() => {
+    lastInteract.current = Date.now();
     setOverlay(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setOverlay(false), OVERLAY_MS);
@@ -116,6 +119,24 @@ export default function CameraScreen() {
     [cameras.length, poke],
   );
 
+  // Auto-cycle: advance to the next camera when the viewer is idle (great for a wall display).
+  // Any interaction pokes lastInteract, which holds the cycle until the screen is left alone again.
+  useEffect(() => {
+    if (!cycling || !appActive || inPip || cameras.length < 2) return;
+    // Start the idle timer from when cycling begins (Date.now() is impure to read during render).
+    lastInteract.current = Date.now();
+    const t = setInterval(() => {
+      if (Date.now() - lastInteract.current >= settings.cycleIntervalSec * 1000) switchBy(1);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [cycling, appActive, inPip, cameras.length, settings.cycleIntervalSec, switchBy]);
+
+  const toggleCycle = useCallback(() => {
+    setCycling((c) => !c);
+    setActionBar(false);
+    poke();
+  }, [poke]);
+
   // Remote number keys: jump straight to camera N.
   const digits = useDigitKeys(cameras.length, true, (n) => {
     setIndex(n - 1);
@@ -128,6 +149,11 @@ export default function CameraScreen() {
   const openRecordings = useCallback(() => {
     setActionBar(false);
     if (cam) router.push({ pathname: '/playback/[id]', params: { id: cam.id } });
+  }, [cam]);
+  // Snapshots use the recorder's JPEG CGI, so they are available for CP Plus / Dahua cameras only.
+  const openSnapshot = useCallback(() => {
+    setActionBar(false);
+    if (cam) router.push({ pathname: '/snapshot/[id]', params: { id: cam.id } });
   }, [cam]);
 
   const exitPtz = useCallback(() => {
@@ -253,7 +279,7 @@ export default function CameraScreen() {
         changeZoom(stepZoom(zoomRef.current, 1));
         break;
       case 'down':
-        if (zoomRef.current.zoom <= 1 && (canPlayback || ptz.supported)) setActionBar(true);
+        if (zoomRef.current.zoom <= 1 && (canPlayback || ptz.supported || cameras.length > 1)) setActionBar(true);
         poke();
         break;
       case 'info':
@@ -330,6 +356,7 @@ export default function CameraScreen() {
       {actionBar && !inPip ? (
         <View style={styles.actionBar}>
           {canPlayback ? <Button label="Recordings" icon="history" hasTVPreferredFocus onPress={openRecordings} /> : null}
+          {canPlayback ? <Button label="Snapshot" icon="camera-outline" onPress={openSnapshot} /> : null}
           {ptz.supported ? (
             <Button
               label="Move camera (PTZ)"
@@ -339,6 +366,15 @@ export default function CameraScreen() {
                 setActionBar(false);
                 setPtzMode(true);
               }}
+            />
+          ) : null}
+          {cameras.length > 1 ? (
+            <Button
+              label={cycling ? 'Stop cycling' : 'Auto-cycle cameras'}
+              icon="play-box-multiple-outline"
+              selected={cycling}
+              hasTVPreferredFocus={!canPlayback && !ptz.supported}
+              onPress={toggleCycle}
             />
           ) : null}
           <Button label="Close" icon="close" variant="ghost" onPress={() => setActionBar(false)} />
@@ -382,6 +418,11 @@ export default function CameraScreen() {
                   <Text style={styles.zoomText}>{Math.round(zoom.zoom * 10) / 10}×</Text>
                 </View>
               ) : null}
+              {cycling ? (
+                <View style={styles.soundBadge}>
+                  <Icon name="play-box-multiple-outline" size={16} color={colors.teal} />
+                </View>
+              ) : null}
               <View style={styles.soundBadge}>
                 <Icon name={muted ? 'volume-off' : 'volume-high'} size={16} color={muted ? colors.textDim : colors.teal} />
               </View>
@@ -419,8 +460,12 @@ export default function CameraScreen() {
                 />
                 <Button icon="chevron-right" onPress={() => switchBy(1)} accessibilityLabel="Next camera" />
                 {canPlayback ? <Button icon="history" onPress={openRecordings} accessibilityLabel="Recordings" /> : null}
+                {canPlayback ? <Button icon="camera-outline" onPress={openSnapshot} accessibilityLabel="Snapshot" /> : null}
                 {ptz.supported ? (
                   <Button icon="arrow-all" selected={ptzMode} onPress={() => (ptzMode ? exitPtz() : setPtzMode(true))} accessibilityLabel="Camera control (PTZ)" />
+                ) : null}
+                {cameras.length > 1 ? (
+                  <Button icon="play-box-multiple-outline" selected={cycling} onPress={toggleCycle} accessibilityLabel={cycling ? 'Stop auto-cycle' : 'Auto-cycle cameras'} />
                 ) : null}
               </View>
             )}

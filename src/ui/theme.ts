@@ -35,7 +35,28 @@ export const type = {
 export const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 6, md: 10, lg: 14, pill: 999 };
+export const radius = { sm: 6, md: 10, lg: 14, xl: 20, pill: 999 };
+
+/**
+ * Soft elevation for raised surfaces. On a near-black UI a drop shadow barely shows, so cards
+ * lean on a lighter surface + border; this adds just enough depth on devices that render it.
+ */
+export const elevation = {
+  card: {
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  overlay: {
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 16,
+  },
+} as const;
 
 /** Android TV overscan-safe margins (≈5%). Phones use safe-area insets instead. */
 export const tvSafe = { horizontal: isTV ? 48 : 16, vertical: isTV ? 27 : 12 };

@@ -1,7 +1,7 @@
-import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
-import type { Camera, Device, StreamQuality } from '@/core/types';
+import type { Camera, Device, GridFill, StreamQuality } from '@/core/types';
 import { sourceForCamera } from '@/hooks/useCameras';
 import { useStream } from '@/hooks/useStream';
 import { Icon } from '@/ui/controls';
@@ -33,6 +33,8 @@ export interface CameraTileProps {
   /** Recorder reports motion on this camera right now. */
   motion?: boolean;
   favorite?: boolean;
+  /** How video fills the tile (letterbox vs crop). */
+  fill?: GridFill;
 }
 
 function CameraTileImpl({
@@ -51,6 +53,7 @@ function CameraTileImpl({
   snapshotIntervalMs,
   motion = false,
   favorite = false,
+  fill: fillMode = 'contain',
 }: CameraTileProps) {
   const live = mode === 'live';
   const source = live ? sourceForCamera(device, camera, quality) : null;
@@ -89,7 +92,7 @@ function CameraTileImpl({
                 source={nativeSource}
                 muted
                 paused={!active}
-                resizeMode="contain"
+                resizeMode={fillMode}
                 surfaceType="surface"
                 stallTimeoutMs={stallTimeoutMs}
                 onStatus={onStatus}
@@ -97,7 +100,7 @@ function CameraTileImpl({
               <StreamOverlay state={state} compact />
             </>
           ) : device?.kind === 'dahua' ? (
-            <SnapshotView device={device} channel={camera.channel} active={active} intervalMs={snapshotIntervalMs} />
+            <SnapshotView device={device} channel={camera.channel} active={active} intervalMs={snapshotIntervalMs} fillMode={fillMode} />
           ) : (
             <View style={styles.idle} pointerEvents="none">
               <Text style={styles.idleText}>Highlight to watch live</Text>
@@ -123,11 +126,28 @@ function CameraTileImpl({
               </Text>
             </View>
           ) : null}
-          <View pointerEvents="none" style={[styles.ring, motion && styles.ringMotion, focused && styles.ringFocused]} />
+          {motion && !focused ? <MotionRing /> : null}
+          <View pointerEvents="none" style={[styles.ring, focused && styles.ringFocused]} />
         </>
       )}
     </Focusable>
   );
+}
+
+/** A soft pulsing border shown while a camera has motion (TV + touch). */
+function MotionRing() {
+  const [pulse] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return <Animated.View pointerEvents="none" style={[styles.ring, styles.ringMotion, { opacity: pulse }]} />;
 }
 
 export const CameraTile = memo(CameraTileImpl);

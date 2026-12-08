@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 
 import { bytesToBase64, isJpeg } from '@/core/base64';
 import { DahuaClient, DahuaError, type DahuaErrorCode } from '@/core/dahua';
-import type { DahuaDevice } from '@/core/types';
+import type { DahuaDevice, GridFill } from '@/core/types';
 import { cachedPassword } from '@/storage/secrets';
 import { Icon } from '@/ui/controls';
 import { colors, fill, radius, space, type } from '@/ui/theme';
@@ -20,11 +20,13 @@ export function SnapshotView({
   channel,
   active,
   intervalMs = 1000,
+  fillMode = 'contain',
 }: {
   device: DahuaDevice;
   channel: number;
   active: boolean;
   intervalMs?: number;
+  fillMode?: GridFill;
 }) {
   const [slots, setSlots] = useState<[string | undefined, string | undefined]>([undefined, undefined]);
   const [front, setFront] = useState(0);
@@ -78,7 +80,7 @@ export function SnapshotView({
             key={i}
             source={{ uri }}
             fadeDuration={0}
-            resizeMode="contain"
+            resizeMode={fillMode}
             style={[fill, { zIndex: i === front ? 1 : 0 }]}
             onLoad={() => {
               if (frontRef.current !== i) {
