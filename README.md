@@ -13,6 +13,12 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
 - **Quick switcher**: find and jump to any camera by name, recorder or number — touch, D-pad or keyboard
 - **Recent activity**: a local, on-device motion history you can review and tap to open the camera —
   with a live badge on the grid (nothing is uploaded; camera and time only)
+- **Device health**: a fleet overview of which recorders are online, offline or need a sign-in fix,
+  plus video-loss channels — checked with a single login attempt that never retries (no lockouts)
+- **Auto-cycle in full screen**: slideshow through cameras on a timer, pausing the instant you touch
+  the remote
+- **Backup & transfer**: move your whole setup to another TV as plain text — recorders and display
+  preferences only, never passwords (they stay in the Keystore and are re-entered once)
 - Self-healing streams: auto-reconnect, frozen-stream detection, network recovery
 - Adapts to each device's hardware: tiles beyond its video-decoder limit refresh as snapshots,
   and the selected tile always plays live

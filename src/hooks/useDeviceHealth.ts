@@ -58,12 +58,11 @@ async function probe(device: Device): Promise<DeviceHealth> {
     };
   } catch (e) {
     const code = e instanceof DahuaError ? e.code : null;
-    return {
-      deviceId: device.id,
-      status: statusFromError(code ?? 'unreachable'),
-      detail: e instanceof DahuaError ? e.message : 'Check failed',
-      checkedAt: Date.now(),
-    };
+    const status = statusFromError(code ?? 'unreachable');
+    // For offline we show only the status; the underlying network exception adds noise and can
+    // leak platform internals. auth/insecure/unknown carry a curated, user-friendly DahuaError.
+    const detail = status === 'offline' ? undefined : e instanceof DahuaError ? e.message : undefined;
+    return { deviceId: device.id, status, detail, checkedAt: Date.now() };
   }
 }
 
