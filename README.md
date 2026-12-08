@@ -8,12 +8,18 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
 - Live grid (1, 2×2, 3×3, 4×4) and full-screen view, with touch or a TV remote
 - Layout adapts to the screen: full-screen grid on TVs, tablets and landscape phones,
   scrolling 16:9 tiles on portrait phones
+- **Camera groups**: organise cameras into named groups (e.g. Perimeter, Indoors) and filter the
+  live grid with a one-tap chip bar
+- **Quick switcher**: find and jump to any camera by name, recorder or number — touch, D-pad or keyboard
+- **Recent activity**: a local, on-device motion history you can review and tap to open the camera —
+  with a live badge on the grid (nothing is uploaded; camera and time only)
 - Self-healing streams: auto-reconnect, frozen-stream detection, network recovery
 - Adapts to each device's hardware: tiles beyond its video-decoder limit refresh as snapshots,
   and the selected tile always plays live
-- Motion aware: cameras with motion are highlighted and get live video first; optional pop-up window
-  on motion while you watch something else
+- Motion aware: cameras with motion are highlighted (pulsing) and get live video first; optional
+  pop-up window on motion while you watch something else
 - Favourites, custom camera order, digital zoom, number-key camera jump, picture-in-picture
+- Display options: letterbox or fill-and-crop tiles, 12/24-hour clock with optional seconds
 - Optional PIN lock for settings or the whole app, with brute-force protection
 - Recording playback (CP Plus / Dahua): 24 h timeline with motion markers, jump between events
 - Pan/tilt/zoom control for PTZ cameras (hold to move, with remote or touch)

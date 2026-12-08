@@ -12,9 +12,11 @@ import { redact } from '@/core/rtsp';
 import { useAppActive } from '@/hooks/lifecycle';
 import { useMotionPopup } from '@/hooks/useMotionPopup';
 import { useMotionWatcher } from '@/hooks/useMotionWatcher';
+import { useMotionLogger } from '@/hooks/useMotionLogger';
 import { RELOCK_AFTER_MS } from '@/core/pin';
 import { usePinStore } from '@/storage/pinStore';
 import { useAppStore } from '@/storage/store';
+import { useMotionLogStore } from '@/storage/motionLogStore';
 import { Button } from '@/ui/controls';
 import { colors, space, type } from '@/ui/theme';
 
@@ -29,13 +31,16 @@ export default function RootLayout() {
   const hydrate = useAppStore((s) => s.hydrate);
   const setOnline = useAppStore((s) => s.setOnline);
   const motionAware = useAppStore((s) => s.settings.motionAware);
+  const motionHistory = useAppStore((s) => s.settings.motionHistory);
   const appActive = useAppActive();
   useMotionWatcher(hydrated && appActive && motionAware);
+  useMotionLogger(hydrated && appActive && motionAware && motionHistory);
   useMotionPopup(ready);
 
   useEffect(() => {
     hydrate();
     usePinStore.getState().load();
+    useMotionLogStore.getState().hydrate();
   }, [hydrate]);
 
   // Re-lock (when a PIN is set) after the app has been away for a while.

@@ -7,8 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraTile } from '@/components/CameraTile';
 import { EmptyState } from '@/components/EmptyState';
 import { PinGate } from '@/components/PinGate';
+import { QuickSwitch } from '@/components/QuickSwitch';
+import { formatClock } from '@/core/format';
+import { groupCameraCount, visibleCameras } from '@/core/groups';
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
+import { recentMotionCount } from '@/core/motionLog';
 import type { Camera, GridLayout } from '@/core/types';
 import { useAppActive, useNow, useScreenFocused } from '@/hooks/lifecycle';
 import { useCameras } from '@/hooks/useCameras';
@@ -16,18 +20,20 @@ import { useDigitKeys } from '@/hooks/useDigitKeys';
 import { useRemote } from '@/hooks/useRemote';
 import { useDecoderBudget } from '@/hooks/useDecoderBudget';
 import { useMotionStore } from '@/storage/motionStore';
+import { useMotionLogStore } from '@/storage/motionLogStore';
 import { useAppStore } from '@/storage/store';
 import { useUiStore } from '@/storage/uiStore';
-import { Button, Icon } from '@/ui/controls';
+import { Button, Chip, ChipRow, Icon } from '@/ui/controls';
 import { colors, isTV, space, type } from '@/ui/theme';
 
 const NO_MOTION: MotionMap = {};
+const RECENT_WINDOW_MS = 60 * 60 * 1000; // badge counts motion in the last hour
 
 const LAYOUT_LABEL: Record<GridLayout, string> = { 1: '1', 4: '2×2', 9: '3×3', 16: '4×4' };
 
 function LiveScreen() {
   useKeepAwake();
-  const { cameras, byDevice } = useCameras();
+  const { cameras: allCameras, byDevice } = useCameras();
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const online = useAppStore((s) => s.online);
@@ -39,6 +45,18 @@ function LiveScreen() {
   const portrait = height > width;
   const scrollGrid = portrait && !isTV;
   const budget = useDecoderBudget();
+
+  // Active group filters which cameras the grid shows; everything else (quick switch, number
+  // keys, tile numbering) follows this filtered list so what you see is what you type.
+  const cameras = useMemo(
+    () => visibleCameras(allCameras, settings.groups, settings.activeGroup),
+    [allCameras, settings.groups, settings.activeGroup],
+  );
+
+  const [showSwitch, setShowSwitch] = useState(false);
+  const motionLog = useMotionLogStore((s) => s.log);
+  const nowTick = useNow(30000);
+  const recentMotion = useMemo(() => recentMotionCount(motionLog, nowTick, RECENT_WINDOW_MS), [motionLog, nowTick]);
 
   // Tiles beyond the hardware-decoder budget fall back to snapshots, so every layout is usable.
   const layouts = GRID_LAYOUTS;
@@ -112,8 +130,18 @@ function LiveScreen() {
     [cameras, perPage, updateSettings],
   );
 
+  const setActiveGroup = useCallback(
+    (groupId: string | null) => {
+      useUiStore.getState().setLastViewed(null);
+      setPreferredIdx(0);
+      focusIdx.current = -1;
+      updateSettings({ activeGroup: groupId, page: 0 });
+    },
+    [updateSettings],
+  );
+
   useRemote((evt) => {
-    if (!screenFocused) return;
+    if (!screenFocused || showSwitch) return;
     lastActivity.current = Date.now();
     const i = focusIdx.current;
     const col = i >= 0 ? i % shape.cols : -1;
@@ -141,7 +169,7 @@ function LiveScreen() {
 
   // Tour mode: auto-advance pages when nobody is using the remote.
   useEffect(() => {
-    if (!settings.tourEnabled || pages <= 1 || !active) return;
+    if (!settings.tourEnabled || pages <= 1 || !active || showSwitch) return;
     const t = setInterval(() => {
       if (Date.now() - lastActivity.current >= settings.tourIntervalSec * 1000) {
         lastActivity.current = Date.now();
@@ -149,13 +177,13 @@ function LiveScreen() {
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [settings.tourEnabled, settings.tourIntervalSec, pages, active, goPage]);
+  }, [settings.tourEnabled, settings.tourIntervalSec, pages, active, goPage, showSwitch]);
 
   const openCamera = useCallback((cam: Camera) => {
     router.push({ pathname: '/camera/[id]', params: { id: cam.id } });
   }, []);
   // Remote number keys: open camera N full screen.
-  const digits = useDigitKeys(cameras.length, screenFocused && active, (n) => {
+  const digits = useDigitKeys(cameras.length, screenFocused && active && !showSwitch, (n) => {
     const cam = cameras[n - 1];
     if (cam) openCamera(cam);
   });
@@ -174,7 +202,9 @@ function LiveScreen() {
     return out;
   }, [pageCams, shape.rows, shape.cols, portrait]);
 
-  if (cameras.length === 0) return <EmptyState />;
+  if (allCameras.length === 0) return <EmptyState />;
+
+  const groupFilterActive = settings.activeGroup !== null;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -183,6 +213,10 @@ function LiveScreen() {
         layouts={layouts}
         page={page}
         pages={pages}
+        clock24h={settings.clock24h}
+        showSeconds={settings.showSeconds}
+        recentMotion={recentMotion}
+        onQuickSwitch={() => setShowSwitch(true)}
         onLayout={(l) => {
           useUiStore.getState().setLastViewed(null);
           setPreferredIdx(0);
@@ -193,6 +227,32 @@ function LiveScreen() {
           focusIdx.current = -1;
         }}
       />
+      {settings.groups.length > 0 ? (
+        <View style={styles.groupBar}>
+          <ChipRow>
+            <Chip
+              label="All"
+              icon="grid"
+              selected={!groupFilterActive}
+              onPress={() => setActiveGroup(null)}
+              onFocus={() => (focusIdx.current = -1)}
+              count={allCameras.length}
+              accessibilityLabel="Show all cameras"
+            />
+            {settings.groups.map((g) => (
+              <Chip
+                key={g.id}
+                label={g.name}
+                icon="folder-outline"
+                selected={settings.activeGroup === g.id}
+                count={groupCameraCount(g, allCameras)}
+                onPress={() => setActiveGroup(g.id)}
+                onFocus={() => (focusIdx.current = -1)}
+              />
+            ))}
+          </ChipRow>
+        </View>
+      ) : null}
       {digits ? (
         <View style={styles.digits} pointerEvents="none">
           <Text style={styles.digitsText}>{digits}</Text>
@@ -218,43 +278,74 @@ function LiveScreen() {
           <Text style={styles.offlineText}>No network — cameras reconnect automatically when it is back</Text>
         </View>
       ) : null}
-      {/* Portrait phones: true 16:9 tiles in a scrolling column. TV / tablet / landscape: tiles fill the screen. */}
-      <GridContainer scroll={scrollGrid} gridKey={`${layout}-${page}`}>
-        {rows.map((row, r) => (
-          <View key={r} style={scrollGrid ? styles.rowScroll : styles.row}>
-            {row.map((cam, c) => {
-              const idx = r * shape.cols + c;
-              return cam ? (
-                <View key={cam.id} style={scrollGrid ? styles.cellScroll : styles.cell}>
-                  <CameraTile
-                    camera={cam}
-                    device={byDevice.get(cam.deviceId)}
-                    quality={layout === 1 ? settings.fullscreenQuality : settings.gridQuality}
-                    active={active}
-                    showLabel={settings.showLabels}
-                    number={page * perPage + idx + 1}
-                    stallTimeoutMs={settings.stallTimeoutSec * 1000}
-                    hasTVPreferredFocus={screenFocused && idx === preferred}
-                    onOpen={openCamera}
-                    onFix={fixCamera}
-                    mode={liveIds.has(cam.id) ? 'live' : 'snapshot'}
-                    motion={!!motion[cam.id]}
-                    favorite={settings.favorites.includes(cam.id)}
-                    snapshotIntervalMs={snapshotEvery}
-                    onFocusTile={() => {
-                      focusIdx.current = idx;
-                      setRecentFocus((m) => (m[0] === cam.id ? m : [cam.id, ...m.filter((x) => x !== cam.id)].slice(0, 16)));
-                      if (screenFocused) settleHint();
-                    }}
-                  />
-                </View>
-              ) : (
-                <View key={`empty-${c}`} style={[scrollGrid ? styles.cellScroll : styles.cell, styles.emptyCell]} />
-              );
-            })}
-          </View>
-        ))}
-      </GridContainer>
+      {cameras.length === 0 ? (
+        <EmptyGroup onShowAll={() => setActiveGroup(null)} onManage={() => router.push('/groups')} />
+      ) : (
+        /* Portrait phones: true 16:9 tiles in a scrolling column. TV / tablet / landscape: tiles fill the screen. */
+        <GridContainer scroll={scrollGrid} gridKey={`${layout}-${page}-${settings.activeGroup ?? 'all'}`}>
+          {rows.map((row, r) => (
+            <View key={r} style={scrollGrid ? styles.rowScroll : styles.row}>
+              {row.map((cam, c) => {
+                const idx = r * shape.cols + c;
+                return cam ? (
+                  <View key={cam.id} style={scrollGrid ? styles.cellScroll : styles.cell}>
+                    <CameraTile
+                      camera={cam}
+                      device={byDevice.get(cam.deviceId)}
+                      quality={layout === 1 ? settings.fullscreenQuality : settings.gridQuality}
+                      active={active}
+                      showLabel={settings.showLabels}
+                      number={page * perPage + idx + 1}
+                      stallTimeoutMs={settings.stallTimeoutSec * 1000}
+                      hasTVPreferredFocus={screenFocused && idx === preferred}
+                      onOpen={openCamera}
+                      onFix={fixCamera}
+                      mode={liveIds.has(cam.id) ? 'live' : 'snapshot'}
+                      motion={!!motion[cam.id]}
+                      favorite={settings.favorites.includes(cam.id)}
+                      fill={settings.gridFill}
+                      snapshotIntervalMs={snapshotEvery}
+                      onFocusTile={() => {
+                        focusIdx.current = idx;
+                        setRecentFocus((m) => (m[0] === cam.id ? m : [cam.id, ...m.filter((x) => x !== cam.id)].slice(0, 16)));
+                        if (screenFocused) settleHint();
+                      }}
+                    />
+                  </View>
+                ) : (
+                  <View key={`empty-${c}`} style={[scrollGrid ? styles.cellScroll : styles.cell, styles.emptyCell]} />
+                );
+              })}
+            </View>
+          ))}
+        </GridContainer>
+      )}
+      {showSwitch ? (
+        <QuickSwitch
+          cameras={allCameras}
+          motion={motion}
+          favorites={settings.favorites}
+          onSelect={(cam) => {
+            setShowSwitch(false);
+            openCamera(cam);
+          }}
+          onClose={() => setShowSwitch(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function EmptyGroup({ onShowAll, onManage }: { onShowAll: () => void; onManage: () => void }) {
+  return (
+    <View style={styles.emptyGroup}>
+      <Icon name="folder-open-outline" size={44} color={colors.textDim} />
+      <Text style={styles.emptyGroupTitle}>No cameras in this group</Text>
+      <Text style={styles.emptyGroupBody}>Add cameras to it, or switch back to all cameras.</Text>
+      <View style={styles.emptyGroupActions}>
+        <Button label="Show all cameras" icon="grid" variant="primary" hasTVPreferredFocus onPress={onShowAll} />
+        <Button label="Manage groups" icon="folder-cog-outline" onPress={onManage} />
+      </View>
     </View>
   );
 }
@@ -279,6 +370,10 @@ function TopBar({
   layouts,
   page,
   pages,
+  clock24h,
+  showSeconds,
+  recentMotion,
+  onQuickSwitch,
   onLayout,
   onPage,
   onBarFocus,
@@ -287,16 +382,20 @@ function TopBar({
   layouts: GridLayout[];
   page: number;
   pages: number;
+  clock24h: boolean;
+  showSeconds: boolean;
+  recentMotion: number;
+  onQuickSwitch: () => void;
   onLayout: (l: GridLayout) => void;
   onPage: (delta: number) => void;
   onBarFocus: () => void;
 }) {
-  const now = useNow(15000);
+  const now = useNow(showSeconds ? 1000 : 15000);
   const { width } = useWindowDimensions();
   // Phones < 600dp: icons only. Tablets/small screens < 900dp: no button labels. TVs (960dp) and up: full.
   const narrow = width < 600;
   const compact = width < 900;
-  const time = new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = formatClock(now, { hour24: clock24h, seconds: showSeconds });
   return (
     <View style={styles.bar}>
       <View style={styles.brand}>
@@ -319,6 +418,23 @@ function TopBar({
         <View style={styles.flex} />
       )}
       <View style={styles.barRight}>
+        <Button icon="magnify" compact variant="ghost" onPress={onQuickSwitch} onFocus={onBarFocus} accessibilityLabel="Find a camera" />
+        <View>
+          <Button
+            icon="motion-sensor"
+            compact
+            variant="ghost"
+            onPress={() => router.push('/activity')}
+            onFocus={onBarFocus}
+            accessibilityLabel={recentMotion > 0 ? `Recent activity, ${recentMotion} new` : 'Recent activity'}
+          />
+          {recentMotion > 0 ? (
+            <View style={styles.badge} pointerEvents="none">
+              <Text style={styles.badgeText}>{recentMotion > 9 ? '9+' : recentMotion}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.sep} />
         {layouts.map((l) => (
           <Button
             key={l}
@@ -360,6 +476,20 @@ const styles = StyleSheet.create({
   barRight: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   sep: { width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: space.sm },
   clock: { color: colors.textDim, fontSize: type.label, fontWeight: '600', marginLeft: space.md, minWidth: 48 },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.warn,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: { color: colors.bg, fontSize: 9, fontWeight: '900' },
+  groupBar: { paddingHorizontal: isTV ? 24 : space.sm, marginBottom: GAP },
   digits: {
     position: 'absolute',
     top: '40%',
@@ -391,6 +521,10 @@ const styles = StyleSheet.create({
   rowScroll: { flexDirection: 'row', gap: GAP },
   cellScroll: { flex: 1, aspectRatio: 16 / 9 },
   emptyCell: { backgroundColor: colors.surface, borderRadius: 6, opacity: 0.4 },
+  emptyGroup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xxl },
+  emptyGroupTitle: { color: colors.text, fontSize: type.subtitle, fontWeight: '700' },
+  emptyGroupBody: { color: colors.textDim, fontSize: type.body, textAlign: 'center' },
+  emptyGroupActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md, marginTop: space.sm },
 });
 
 /** With "lock the whole app" on, browsing cameras needs the PIN (motion pop-ups still show). */
