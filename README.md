@@ -10,7 +10,8 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
   scrolling 16:9 tiles on portrait phones
 - **Camera groups**: organise cameras into named groups (e.g. Perimeter, Indoors) and filter the
   live grid with a one-tap chip bar
-- **Quick switcher**: find and jump to any camera by name, recorder or number — touch, D-pad or keyboard
+- **Quick switcher**: find and jump to any camera by name, recorder or number — touch, D-pad or keyboard;
+  with the search empty it leads with recently-active cameras, then favourites, then the rest
 - **Recent activity**: a local, on-device motion history you can review and tap to open the camera —
   with a live badge on the grid (nothing is uploaded; camera and time only). An insights header
   (events in 24 h, cameras, active now), a per-camera filter, and a plain-text **activity report**

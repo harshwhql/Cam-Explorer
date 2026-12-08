@@ -14,6 +14,7 @@ import { groupCameraCount, visibleCameras } from '@/core/groups';
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
 import { recentMotionCount } from '@/core/motionLog';
+import { cameraIdsWithActivity } from '@/core/activityStats';
 import type { Camera, GridLayout } from '@/core/types';
 import { useAppActive, useNow, useScreenFocused } from '@/hooks/lifecycle';
 import { useCameras } from '@/hooks/useCameras';
@@ -62,6 +63,7 @@ function LiveScreen() {
   const motionLog = useMotionLogStore((s) => s.log);
   const nowTick = useNow(30000);
   const recentMotion = useMemo(() => recentMotionCount(motionLog, nowTick, RECENT_WINDOW_MS), [motionLog, nowTick]);
+  const recentCameraIds = useMemo(() => cameraIdsWithActivity(motionLog), [motionLog]);
 
   // Tiles beyond the hardware-decoder budget fall back to snapshots, so every layout is usable.
   const layouts = GRID_LAYOUTS;
@@ -328,6 +330,7 @@ function LiveScreen() {
           cameras={allCameras}
           motion={motion}
           favorites={settings.favorites}
+          recentIds={recentCameraIds}
           onSelect={(cam) => {
             setShowSwitch(false);
             openCamera(cam);

@@ -79,6 +79,20 @@ describe('quick switch', () => {
     await fireEvent.press(screen.getByTestId('qs-nvr1:4'));
     expect(r.getPathname()).toBe('/camera/nvr1:4');
   });
+
+  it('surfaces recently-active cameras first when the search is empty', async () => {
+    await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
+    await AsyncStorage.setItem(SETTINGS_KEY, wrap({ layout: 9 }));
+    const now = Date.now();
+    await AsyncStorage.setItem(MOTIONLOG_KEY, wrap([{ cameraId: 'nvr1:5', start: now - 60_000, end: now - 30_000 }]));
+    await boot();
+
+    await fireEvent.press(screen.getByLabelText('Find a camera'));
+    // The "Recently active" section appears and Cam 5 is the first (TV-preferred) row.
+    expect(screen.getByText('Recently active')).toBeTruthy();
+    expect(screen.getByText('All cameras')).toBeTruthy();
+    expect(screen.getByLabelText('Open Cam 5')).toBeTruthy();
+  });
 });
 
 describe('recent activity', () => {

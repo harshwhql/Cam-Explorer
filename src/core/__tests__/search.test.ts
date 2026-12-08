@@ -1,4 +1,4 @@
-import { rankCameras, type CameraRef } from '../search';
+import { rankCameras, suggestedOrder, type CameraRef } from '../search';
 import type { Camera } from '../types';
 
 const cam = (id: string, name: string, deviceName = 'Home NVR'): Camera => {
@@ -55,5 +55,38 @@ describe('rankCameras', () => {
       { number: 9, camera: cam('d1:9', 'Camera') },
     ];
     expect(rankCameras(many, 'camera').map((r) => r.number)).toEqual([2, 5, 9]);
+  });
+});
+
+describe('suggestedOrder', () => {
+  it('puts recently-active cameras first, then favourites, then grid order', () => {
+    const { order, recentCount } = suggestedOrder(refs, ['d1:3'], ['d1:12']);
+    expect(order.map((r) => r.camera.id)).toEqual(['d1:3', 'd1:12', 'd1:1', 'd1:2']);
+    expect(recentCount).toBe(1);
+  });
+
+  it('keeps recentIds order (most recent first) and de-duplicates', () => {
+    const { order, recentCount } = suggestedOrder(refs, ['d1:12', 'd1:1', 'd1:12'], ['d1:1']);
+    expect(order.map((r) => r.camera.id)).toEqual(['d1:12', 'd1:1', 'd1:2', 'd1:3']);
+    expect(recentCount).toBe(2);
+  });
+
+  it('ignores ids that are not in the camera list', () => {
+    const { order, recentCount } = suggestedOrder(refs, ['ghost:9'], []);
+    expect(order).toHaveLength(refs.length);
+    expect(recentCount).toBe(0);
+    expect(order.map((r) => r.camera.id)).toEqual(['d1:1', 'd1:2', 'd1:3', 'd1:12']);
+  });
+
+  it('preserves each camera grid number after reordering', () => {
+    const { order } = suggestedOrder(refs, ['d1:12'], []);
+    expect(order[0]!.number).toBe(12);
+    expect(order[0]!.camera.id).toBe('d1:12');
+  });
+
+  it('with no recents or favourites returns grid order unchanged', () => {
+    const { order, recentCount } = suggestedOrder(refs, [], []);
+    expect(order).toEqual(refs);
+    expect(recentCount).toBe(0);
   });
 });

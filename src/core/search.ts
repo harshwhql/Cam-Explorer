@@ -53,3 +53,31 @@ export function rankCameras(items: CameraRef[], query: string): CameraRef[] {
     .sort((a, b) => b.s - a.s || a.ref.number - b.ref.number)
     .map((x) => x.ref);
 }
+
+/**
+ * Ordering for the empty switcher (no query): recently-active cameras first (in `recentIds`
+ * order — most recent first), then favourites, then the rest in grid order. Stable and
+ * de-duplicated. Grid numbers are preserved (they live on each ref, not the position).
+ * `recentCount` is how many leading rows came from `recentIds`, so the UI can label them.
+ */
+export function suggestedOrder(
+  items: CameraRef[],
+  recentIds: string[],
+  favorites: string[],
+): { order: CameraRef[]; recentCount: number } {
+  const byId = new Map(items.map((r) => [r.camera.id, r] as const));
+  const used = new Set<string>();
+  const order: CameraRef[] = [];
+  const take = (id: string) => {
+    const r = byId.get(id);
+    if (r && !used.has(id)) {
+      used.add(id);
+      order.push(r);
+    }
+  };
+  for (const id of recentIds) take(id);
+  const recentCount = order.length;
+  for (const id of favorites) take(id);
+  for (const r of items) take(r.camera.id);
+  return { order, recentCount };
+}
