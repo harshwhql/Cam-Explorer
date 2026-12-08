@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { buildActivityReport, cameraIdsWithActivity, eventsForCamera, summarizeActivity } from '@/core/activityStats';
 import { formatDuration, formatRelative } from '@/core/format';
 import { recentFirst, type MotionEvent } from '@/core/motionLog';
 import type { Camera } from '@/core/types';
@@ -10,9 +11,9 @@ import { useCameras } from '@/hooks/useCameras';
 import { useMotionLogStore } from '@/storage/motionLogStore';
 import { useAppStore } from '@/storage/store';
 import { Focusable } from '@/ui/Focusable';
-import { Button, IconBadge, Icon } from '@/ui/controls';
+import { Button, Card, Chip, ChipRow, IconBadge, Icon, Overlay } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
-import { colors, radius, space, type } from '@/ui/theme';
+import { colors, isTV, radius, space, type } from '@/ui/theme';
 
 /** Local motion history: what moved, where, and when. Nothing leaves the device. */
 export default function ActivityScreen() {
@@ -24,8 +25,29 @@ export default function ActivityScreen() {
   const clock = useMemo(() => ({ hour24, seconds }), [hour24, seconds]);
   const now = useNow(15000);
 
+  const [filter, setFilter] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+
   const byId = useMemo(() => new Map(cameras.map((c) => [c.id, c] as const)), [cameras]);
-  const events = useMemo(() => recentFirst(log).slice(0, 150), [log]);
+  const summary = useMemo(() => summarizeActivity(log, now), [log, now]);
+  const filterIds = useMemo(() => cameraIdsWithActivity(log), [log]);
+
+  // Clear a stale filter if that camera has aged out of the log.
+  const activeFilter = filter && filterIds.includes(filter) ? filter : null;
+
+  const events = useMemo(() => {
+    const src = activeFilter ? eventsForCamera(log, activeFilter) : log;
+    return recentFirst(src).slice(0, 150);
+  }, [log, activeFilter]);
+
+  const report = useMemo(
+    () => buildActivityReport(log, now, clock, (id) => byId.get(id)?.name),
+    [log, now, clock, byId],
+  );
+
+  const nameOf = (id: string) => byId.get(id)?.name ?? 'Camera removed';
+  const busiestName = summary.busiest ? nameOf(summary.busiest.cameraId) : null;
+  const totalMotionMs = useMemo(() => summary.perCamera.reduce((ms, c) => ms + c.activeMs, 0), [summary]);
 
   const confirmClear = () =>
     Alert.alert('Clear activity?', 'This removes the local motion history on this device.', [
@@ -33,13 +55,28 @@ export default function ActivityScreen() {
       { text: 'Clear', style: 'destructive', onPress: () => clearAll() },
     ]);
 
+  const shareReport = async () => {
+    try {
+      await Share.share({ message: report, title: 'CamExplorer — recent activity' });
+    } catch {
+      // user dismissed, or Share unavailable on this surface
+    }
+  };
+
   return (
     <Screen
       title="Recent activity"
       subtitle="Motion detected by your recorders — stored only on this device"
-      actions={log.length ? <Button icon="trash-can-outline" label="Clear" variant="ghost" compact onPress={confirmClear} /> : undefined}
+      actions={
+        log.length ? (
+          <>
+            <Button icon="file-document-outline" label="Report" variant="ghost" compact onPress={() => setReportOpen(true)} />
+            <Button icon="trash-can-outline" label="Clear" variant="ghost" compact onPress={confirmClear} />
+          </>
+        ) : undefined
+      }
     >
-      {events.length === 0 ? (
+      {summary.total === 0 && log.length === 0 ? (
         <View style={styles.empty}>
           <IconBadge icon="motion-sensor" color={colors.textDim} size={56} />
           <Text style={styles.emptyTitle}>No motion yet</Text>
@@ -49,11 +86,84 @@ export default function ActivityScreen() {
           </Text>
         </View>
       ) : (
-        events.map((e, i) => (
-          <ActivityRow key={e.id} event={e} camera={byId.get(e.cameraId)} now={now} clock={clock} first={i === 0} />
-        ))
+        <>
+          <Card style={styles.stats}>
+            <Stat value={String(summary.total)} label="in 24 h" />
+            <View style={styles.statDivider} />
+            <Stat value={String(summary.perCamera.length)} label={summary.perCamera.length === 1 ? 'camera' : 'cameras'} />
+            <View style={styles.statDivider} />
+            {summary.activeNow > 0 ? (
+              <Stat value={String(summary.activeNow)} label="active now" tone={colors.live} />
+            ) : summary.perCamera.length > 1 && busiestName ? (
+              <Stat value={busiestName} label={`busiest · ${summary.busiest!.count}`} small />
+            ) : totalMotionMs > 0 ? (
+              <Stat value={formatDuration(totalMotionMs)} label="in motion" small />
+            ) : (
+              <Stat value="—" label="quiet" />
+            )}
+          </Card>
+
+          {filterIds.length > 1 ? (
+            <ChipRow style={styles.filters}>
+              <Chip label="All" icon="motion-sensor" count={summary.total} selected={!activeFilter} onPress={() => setFilter(null)} />
+              {filterIds.map((id) => (
+                <Chip
+                  key={id}
+                  label={nameOf(id)}
+                  count={summary.perCamera.find((c) => c.cameraId === id)?.count}
+                  selected={activeFilter === id}
+                  onPress={() => setFilter(id)}
+                />
+              ))}
+            </ChipRow>
+          ) : null}
+
+          {events.length === 0 ? (
+            <Text style={styles.noneHere}>No motion from this camera in the last 24 hours.</Text>
+          ) : (
+            events.map((e, i) => (
+              <ActivityRow key={e.id} event={e} camera={byId.get(e.cameraId)} now={now} clock={clock} first={i === 0} />
+            ))
+          )}
+        </>
       )}
+
+      {reportOpen ? (
+        <Overlay onClose={() => setReportOpen(false)} align="center">
+          <View style={styles.reportHead}>
+            <Icon name="file-document-outline" size={22} color={colors.accent} />
+            <Text style={styles.reportTitle}>Activity report</Text>
+          </View>
+          <Text style={styles.reportHint}>Last 24 hours — camera names and counts only, stored on this device.</Text>
+          <TextInput
+            style={styles.reportText}
+            value={report}
+            editable={false}
+            multiline
+            selectTextOnFocus
+            scrollEnabled
+            accessibilityLabel="Activity report — select all to copy"
+          />
+          <View style={styles.reportActions}>
+            {!isTV ? <Button label="Share" icon="share-variant-outline" variant="primary" onPress={shareReport} /> : null}
+            <Button label="Close" icon="close" variant="ghost" onPress={() => setReportOpen(false)} hasTVPreferredFocus />
+          </View>
+        </Overlay>
+      ) : null}
     </Screen>
+  );
+}
+
+function Stat({ value, label, tone, small }: { value: string; label: string; tone?: string; small?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <Text numberOfLines={1} style={[styles.statValue, small && styles.statValueSmall, tone ? { color: tone } : null]}>
+        {value}
+      </Text>
+      <Text numberOfLines={1} style={styles.statLabel}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -115,6 +225,14 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
   emptyTitle: { color: colors.text, fontSize: type.subtitle, fontWeight: '700' },
   emptyBody: { color: colors.textDim, fontSize: type.body, textAlign: 'center', maxWidth: 460, lineHeight: 21 },
+  stats: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingVertical: space.md },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { color: colors.text, fontSize: type.title, fontWeight: '800' },
+  statValueSmall: { fontSize: type.subtitle },
+  statLabel: { color: colors.textDim, fontSize: type.caption, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' },
+  statDivider: { width: 1, alignSelf: 'stretch', marginVertical: space.xs, backgroundColor: colors.border },
+  filters: { marginHorizontal: -space.xs },
+  noneHere: { color: colors.textDim, fontSize: type.label, paddingVertical: space.lg, textAlign: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -145,4 +263,21 @@ const styles = StyleSheet.create({
   },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.live },
   liveText: { color: colors.live, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  reportHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  reportTitle: { color: colors.text, fontSize: type.subtitle, fontWeight: '700' },
+  reportHint: { color: colors.textDim, fontSize: type.label, lineHeight: 19, marginTop: space.xs, marginBottom: space.sm },
+  reportText: {
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    color: colors.text,
+    fontSize: type.label,
+    fontFamily: isTV ? undefined : 'monospace',
+    padding: space.md,
+    minHeight: 180,
+    maxHeight: 340,
+    textAlignVertical: 'top',
+  },
+  reportActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md },
 });

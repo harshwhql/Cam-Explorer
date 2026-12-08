@@ -12,7 +12,9 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
   live grid with a one-tap chip bar
 - **Quick switcher**: find and jump to any camera by name, recorder or number — touch, D-pad or keyboard
 - **Recent activity**: a local, on-device motion history you can review and tap to open the camera —
-  with a live badge on the grid (nothing is uploaded; camera and time only)
+  with a live badge on the grid (nothing is uploaded; camera and time only). An insights header
+  (events in 24 h, cameras, active now), a per-camera filter, and a plain-text **activity report**
+  (per-camera counts and time-in-motion) you can share or copy
 - **Device health**: a fleet overview of which recorders are online, offline or need a sign-in fix,
   plus video-loss channels — checked with a single login attempt that never retries (no lockouts);
   export a plain-text **health report** to share or keep (names and LAN addresses only, never passwords)
