@@ -95,6 +95,12 @@ function SettingsScreen() {
         onChange={(v) => update({ motionAware: v })}
       />
       <ToggleRow
+        label="Active cameras first"
+        description="Reorder the grid so cameras with motion move to the front (needs motion awareness)"
+        value={settings.gridSort === 'activity'}
+        onChange={(v) => update({ gridSort: v ? 'activity' : 'manual' })}
+      />
+      <ToggleRow
         label="Keep activity history"
         description="Remember recent motion (camera and time only) so you can review it. Stored on this device, never uploaded."
         value={settings.motionHistory}

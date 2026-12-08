@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { PinGate } from '@/components/PinGate';
 import { QuickSwitch } from '@/components/QuickSwitch';
 import { formatClock } from '@/core/format';
+import { sortByActivity } from '@/core/arrange';
 import { groupCameraCount, visibleCameras } from '@/core/groups';
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
@@ -46,12 +47,16 @@ function LiveScreen() {
   const scrollGrid = portrait && !isTV;
   const budget = useDecoderBudget();
 
+  const liveMotion = useMotionStore((s) => s.motion);
+  const motion = settings.motionAware ? liveMotion : NO_MOTION;
+
   // Active group filters which cameras the grid shows; everything else (quick switch, number
-  // keys, tile numbering) follows this filtered list so what you see is what you type.
-  const cameras = useMemo(
-    () => visibleCameras(allCameras, settings.groups, settings.activeGroup),
-    [allCameras, settings.groups, settings.activeGroup],
-  );
+  // keys, tile numbering) follows this filtered list so what you see is what you type. With the
+  // activity sort on, cameras currently in motion are floated to the front of that same list.
+  const cameras = useMemo(() => {
+    const base = visibleCameras(allCameras, settings.groups, settings.activeGroup);
+    return settings.gridSort === 'activity' ? sortByActivity(base, motion) : base;
+  }, [allCameras, settings.groups, settings.activeGroup, settings.gridSort, motion]);
 
   const [showSwitch, setShowSwitch] = useState(false);
   const motionLog = useMotionLogStore((s) => s.log);
@@ -74,8 +79,6 @@ function LiveScreen() {
   // Hardware decoders are scarce on TVs (often only 2): the tile you're on and cameras with
   // motion stream live video, the rest refresh as snapshots.
   const [recentFocus, setRecentFocus] = useState<string[]>([]);
-  const liveMotion = useMotionStore((s) => s.motion);
-  const motion = settings.motionAware ? liveMotion : NO_MOTION;
   const liveIds = useMemo(
     () => pickLiveIds(pageCams.map((c) => c.id), livePriority(recentFocus, motion), budget),
     [pageCams, recentFocus, motion, budget],

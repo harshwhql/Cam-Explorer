@@ -4,7 +4,7 @@ import { sanitizeIdList } from './arrange';
 import { clampActiveGroup, sanitizeGroups } from './groups';
 import { GRID_LAYOUTS } from './layout';
 import { DEFAULT_SETTINGS } from './types';
-import type { ChannelConfig, Device, GridFill, GridLayout, Settings, StreamQuality, Transport } from './types';
+import type { ChannelConfig, Device, GridFill, GridLayout, GridSort, Settings, StreamQuality, Transport } from './types';
 import { validateHost, validatePort, validateUsername } from './validation';
 import { parseRtspUrl } from './rtsp';
 
@@ -17,6 +17,7 @@ const int = (v: unknown, fallback: number): number => (typeof v === 'number' && 
 const transport = (v: unknown): Transport => (v === 'udp' ? 'udp' : 'tcp');
 const quality = (v: unknown, fallback: StreamQuality): StreamQuality => (v === 'main' || v === 'sub' ? v : fallback);
 const gridFill = (v: unknown, fallback: GridFill): GridFill => (v === 'cover' || v === 'contain' ? v : fallback);
+const gridSort = (v: unknown, fallback: GridSort): GridSort => (v === 'manual' || v === 'activity' ? v : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -97,6 +98,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     gridQuality: quality(raw.gridQuality, DEFAULT_SETTINGS.gridQuality),
     fullscreenQuality: quality(raw.fullscreenQuality, DEFAULT_SETTINGS.fullscreenQuality),
     gridFill: gridFill(raw.gridFill, DEFAULT_SETTINGS.gridFill),
+    gridSort: gridSort(raw.gridSort, DEFAULT_SETTINGS.gridSort),
     showLabels: bool(raw.showLabels, DEFAULT_SETTINGS.showLabels),
     clock24h: bool(raw.clock24h, DEFAULT_SETTINGS.clock24h),
     showSeconds: bool(raw.showSeconds, DEFAULT_SETTINGS.showSeconds),

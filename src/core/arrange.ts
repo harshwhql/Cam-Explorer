@@ -1,5 +1,6 @@
 // Camera order: favourites first, then the user's custom order, then anything new in
 // recorder/channel order. Pure so it can be unit-tested.
+import type { MotionMap } from './motion';
 import type { Camera } from './types';
 
 export const CAMERA_ID_RE = /^[A-Za-z0-9_-]{1,64}:\d{1,3}$/;
@@ -37,6 +38,20 @@ export function canMove(arranged: Camera[], id: string, delta: -1 | 1, favorites
 
 export function toggleFavorite(favorites: readonly string[], id: string): string[] {
   return favorites.includes(id) ? favorites.filter((f) => f !== id) : [...favorites, id];
+}
+
+/**
+ * Float cameras with motion to the top (most recently started episode first); everything else
+ * keeps its incoming (already-arranged) order. Stable — a quiet grid is returned unchanged, so
+ * tiles only move when motion actually starts/stops. Pure.
+ */
+export function sortByActivity(cameras: Camera[], motion: MotionMap): Camera[] {
+  const since = (id: string): number | undefined => motion[id]?.since;
+  const active = cameras.filter((c) => since(c.id) !== undefined);
+  if (active.length === 0) return cameras;
+  const idle = cameras.filter((c) => since(c.id) === undefined);
+  active.sort((a, b) => (since(b.id) ?? 0) - (since(a.id) ?? 0));
+  return [...active, ...idle];
 }
 
 /** Keep only well-formed, unique camera ids (persisted config is untrusted). */
