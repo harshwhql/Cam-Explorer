@@ -1,9 +1,10 @@
 // Defensive (de)serialisation of persisted config. Anything malformed is dropped rather
 // than crashing the app at boot — the app must always come up.
 import { sanitizeIdList } from './arrange';
+import { clampActiveGroup, sanitizeGroups } from './groups';
 import { GRID_LAYOUTS } from './layout';
 import { DEFAULT_SETTINGS } from './types';
-import type { ChannelConfig, Device, GridLayout, Settings, StreamQuality, Transport } from './types';
+import type { ChannelConfig, Device, GridFill, GridLayout, Settings, StreamQuality, Transport } from './types';
 import { validateHost, validatePort, validateUsername } from './validation';
 import { parseRtspUrl } from './rtsp';
 
@@ -15,6 +16,8 @@ const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : 
 const int = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isInteger(v) ? v : fallback);
 const transport = (v: unknown): Transport => (v === 'udp' ? 'udp' : 'tcp');
 const quality = (v: unknown, fallback: StreamQuality): StreamQuality => (v === 'main' || v === 'sub' ? v : fallback);
+const gridFill = (v: unknown, fallback: GridFill): GridFill => (v === 'cover' || v === 'contain' ? v : fallback);
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 function sanitizeChannels(v: unknown): ChannelConfig[] {
@@ -86,20 +89,28 @@ export function sanitizeSettings(raw: unknown): Settings {
   if (!isObj(raw)) return { ...DEFAULT_SETTINGS };
   const layout = GRID_LAYOUTS.includes(raw.layout as GridLayout) ? (raw.layout as GridLayout) : DEFAULT_SETTINGS.layout;
   const clamp = (v: unknown, lo: number, hi: number, d: number) => Math.min(hi, Math.max(lo, int(v, d)));
+  const groups = sanitizeGroups(raw.groups);
+  const activeGroup = clampActiveGroup(groups, typeof raw.activeGroup === 'string' ? raw.activeGroup : null);
   return {
     layout,
     page: clamp(raw.page, 0, 1000, 0),
     gridQuality: quality(raw.gridQuality, DEFAULT_SETTINGS.gridQuality),
     fullscreenQuality: quality(raw.fullscreenQuality, DEFAULT_SETTINGS.fullscreenQuality),
-    showLabels: typeof raw.showLabels === 'boolean' ? raw.showLabels : DEFAULT_SETTINGS.showLabels,
-    tourEnabled: typeof raw.tourEnabled === 'boolean' ? raw.tourEnabled : DEFAULT_SETTINGS.tourEnabled,
+    gridFill: gridFill(raw.gridFill, DEFAULT_SETTINGS.gridFill),
+    showLabels: bool(raw.showLabels, DEFAULT_SETTINGS.showLabels),
+    clock24h: bool(raw.clock24h, DEFAULT_SETTINGS.clock24h),
+    showSeconds: bool(raw.showSeconds, DEFAULT_SETTINGS.showSeconds),
+    tourEnabled: bool(raw.tourEnabled, DEFAULT_SETTINGS.tourEnabled),
     tourIntervalSec: clamp(raw.tourIntervalSec, 5, 300, DEFAULT_SETTINGS.tourIntervalSec),
     stallTimeoutSec: clamp(raw.stallTimeoutSec, 3, 60, DEFAULT_SETTINGS.stallTimeoutSec),
-    motionAware: typeof raw.motionAware === 'boolean' ? raw.motionAware : DEFAULT_SETTINGS.motionAware,
-    motionPopup: typeof raw.motionPopup === 'boolean' ? raw.motionPopup : DEFAULT_SETTINGS.motionPopup,
-    pinLockApp: typeof raw.pinLockApp === 'boolean' ? raw.pinLockApp : DEFAULT_SETTINGS.pinLockApp,
+    motionAware: bool(raw.motionAware, DEFAULT_SETTINGS.motionAware),
+    motionPopup: bool(raw.motionPopup, DEFAULT_SETTINGS.motionPopup),
+    motionHistory: bool(raw.motionHistory, DEFAULT_SETTINGS.motionHistory),
+    pinLockApp: bool(raw.pinLockApp, DEFAULT_SETTINGS.pinLockApp),
     cameraOrder: sanitizeIdList(raw.cameraOrder),
     favorites: sanitizeIdList(raw.favorites),
+    groups,
+    activeGroup,
   };
 }
 

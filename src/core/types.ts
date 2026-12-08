@@ -1,6 +1,16 @@
 export type Transport = 'tcp' | 'udp';
 export type StreamQuality = 'main' | 'sub';
 export type GridLayout = 1 | 4 | 9 | 16;
+/** How video fills a tile: 'contain' letterboxes (whole frame), 'cover' crops to fill. */
+export type GridFill = 'contain' | 'cover';
+
+/** A named, user-defined set of cameras used to filter the live grid. */
+export interface CameraGroup {
+  id: string;
+  name: string;
+  /** Camera ids belonging to this group (may reference cameras that no longer exist). */
+  cameraIds: string[];
+}
 
 export interface ChannelConfig {
   /** 1-based channel number as used by the recorder. */
@@ -60,7 +70,13 @@ export interface Settings {
   page: number;
   gridQuality: StreamQuality;
   fullscreenQuality: StreamQuality;
+  /** How video fills each tile (letterbox vs crop-to-fill). */
+  gridFill: GridFill;
   showLabels: boolean;
+  /** 24-hour clock (false = 12-hour with AM/PM). */
+  clock24h: boolean;
+  /** Show seconds on the grid clock. */
+  showSeconds: boolean;
   tourEnabled: boolean;
   tourIntervalSec: number;
   stallTimeoutSec: number;
@@ -68,12 +84,18 @@ export interface Settings {
   motionAware: boolean;
   /** Pop the app up (picture-in-picture) on motion while watching something else. */
   motionPopup: boolean;
+  /** Keep a local history of motion episodes (camera + time only; never leaves the device). */
+  motionHistory: boolean;
   /** With a PIN set: ask for it when the app opens, not only for Settings/Devices. */
   pinLockApp: boolean;
   /** Camera ids in the user's preferred order. */
   cameraOrder: string[];
   /** Camera ids pinned to the top of the grid. */
   favorites: string[];
+  /** User-defined camera groups for filtering the grid. */
+  groups: CameraGroup[];
+  /** Group currently filtering the grid (id), or null for all cameras. */
+  activeGroup: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -81,13 +103,19 @@ export const DEFAULT_SETTINGS: Settings = {
   page: 0,
   gridQuality: 'sub',
   fullscreenQuality: 'main',
+  gridFill: 'contain',
   showLabels: true,
+  clock24h: true,
+  showSeconds: false,
   tourEnabled: false,
   tourIntervalSec: 15,
   stallTimeoutSec: 8,
   motionAware: true,
   motionPopup: false,
+  motionHistory: true,
   pinLockApp: false,
   cameraOrder: [],
   favorites: [],
+  groups: [],
+  activeGroup: null,
 };
