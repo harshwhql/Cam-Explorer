@@ -14,7 +14,8 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
 - **Recent activity**: a local, on-device motion history you can review and tap to open the camera —
   with a live badge on the grid (nothing is uploaded; camera and time only)
 - **Device health**: a fleet overview of which recorders are online, offline or need a sign-in fix,
-  plus video-loss channels — checked with a single login attempt that never retries (no lockouts)
+  plus video-loss channels — checked with a single login attempt that never retries (no lockouts);
+  export a plain-text **health report** to share or keep (names and LAN addresses only, never passwords)
 - **Recorder diagnostics**: tap a recorder for model, serial, firmware, storage usage, clock drift
   vs this device, and a per-channel signal list
 - **Snapshot**: capture a crisp still of any CP Plus / Dahua camera, read it full-screen, and
@@ -28,6 +29,7 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
   and the selected tile always plays live
 - Motion aware: cameras with motion are highlighted (pulsing) and get live video first; optional
   pop-up window on motion while you watch something else
+- **Active cameras first** (optional): reorder the live grid so cameras with motion float to the front
 - Favourites, custom camera order, digital zoom, number-key camera jump, picture-in-picture
 - Display options: letterbox or fill-and-crop tiles, 12/24-hour clock with optional seconds
 - Optional PIN lock for settings or the whole app, with brute-force protection

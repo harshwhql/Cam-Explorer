@@ -1,16 +1,19 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { formatRelative } from '@/core/format';
 import { type DeviceHealth, type HealthTone, healthLabel, healthTone } from '@/core/health';
+import { buildHealthReport } from '@/core/healthReport';
 import type { Device } from '@/core/types';
 import { useNow } from '@/hooks/lifecycle';
 import { useDeviceHealth } from '@/hooks/useDeviceHealth';
 import { PinGate } from '@/components/PinGate';
+import { useAppStore } from '@/storage/store';
 import { Focusable } from '@/ui/Focusable';
-import { Banner, Button, Card, Icon } from '@/ui/controls';
+import { Banner, Button, Card, Icon, Overlay } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
-import { colors, radius, space, type } from '@/ui/theme';
+import { colors, isTV, radius, space, type } from '@/ui/theme';
 
 const toneColor: Record<HealthTone, string> = {
   ok: colors.live,
@@ -22,20 +25,47 @@ const toneColor: Record<HealthTone, string> = {
 function HealthScreen() {
   const { list, summary, refreshing, refresh, checkedAt } = useDeviceHealth();
   const now = useNow(10000);
+  const clock24h = useAppStore((s) => s.settings.clock24h);
+  const showSeconds = useAppStore((s) => s.settings.showSeconds);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const report = useMemo(
+    () => buildHealthReport(list, now, { hour24: clock24h, seconds: showSeconds }),
+    // `now` ticks every 10s (useNow), so the report timestamp stays fresh while the panel is open.
+    [list, clock24h, showSeconds, now],
+  );
+
+  const shareReport = async () => {
+    try {
+      await Share.share({ message: report, title: 'CamExplorer — device health' });
+    } catch {
+      // user dismissed, or Share unavailable on this surface
+    }
+  };
 
   return (
     <Screen
       title="Device health"
       subtitle="Live status of every recorder — checked on this device only"
       actions={
-        <Button
-          icon="refresh"
-          label={refreshing ? 'Checking…' : 'Refresh'}
-          compact
-          variant="ghost"
-          disabled={refreshing || list.length === 0}
-          onPress={refresh}
-        />
+        <>
+          <Button
+            icon="file-document-outline"
+            label="Report"
+            compact
+            variant="ghost"
+            disabled={list.length === 0}
+            onPress={() => setReportOpen(true)}
+          />
+          <Button
+            icon="refresh"
+            label={refreshing ? 'Checking…' : 'Refresh'}
+            compact
+            variant="ghost"
+            disabled={refreshing || list.length === 0}
+            onPress={refresh}
+          />
+        </>
       }
     >
       {list.length === 0 ? (
@@ -69,11 +99,34 @@ function HealthScreen() {
           ))}
 
           <Text style={styles.footer}>
-            {refreshing ? 'Checking recorders…' : checkedAt ? `Last checked ${formatRelative(checkedAt, now, { hour24: true, seconds: false })}` : ' '}
+            {refreshing ? 'Checking recorders…' : checkedAt ? `Last checked ${formatRelative(checkedAt, now, { hour24: clock24h, seconds: showSeconds })}` : ' '}
             {'  ·  Status checks never retry a wrong password, to avoid locking the recorder.'}
           </Text>
         </>
       )}
+
+      {reportOpen ? (
+        <Overlay onClose={() => setReportOpen(false)} align="center">
+          <View style={styles.reportHead}>
+            <Icon name="file-document-outline" size={22} color={colors.accent} />
+            <Text style={styles.reportTitle}>Health report</Text>
+          </View>
+          <Text style={styles.reportHint}>A plain-text snapshot — recorder names and LAN addresses only, never passwords.</Text>
+          <TextInput
+            style={styles.reportText}
+            value={report}
+            editable={false}
+            multiline
+            selectTextOnFocus
+            scrollEnabled
+            accessibilityLabel="Device health report — select all to copy"
+          />
+          <View style={styles.reportActions}>
+            {!isTV ? <Button label="Share" icon="share-variant-outline" variant="primary" onPress={shareReport} /> : null}
+            <Button label="Close" icon="close" variant="ghost" onPress={() => setReportOpen(false)} hasTVPreferredFocus />
+          </View>
+        </Overlay>
+      ) : null}
     </Screen>
   );
 }
@@ -170,6 +223,23 @@ const styles = StyleSheet.create({
   textFocused: { color: colors.bg },
   subFocused: { color: '#3A4554' },
   footer: { color: colors.textFaint, fontSize: type.caption, marginTop: space.md, lineHeight: 16 },
+  reportHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  reportTitle: { color: colors.text, fontSize: type.subtitle, fontWeight: '700' },
+  reportHint: { color: colors.textDim, fontSize: type.label, lineHeight: 19, marginTop: space.xs, marginBottom: space.sm },
+  reportText: {
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    color: colors.text,
+    fontSize: type.label,
+    fontFamily: isTV ? undefined : 'monospace',
+    padding: space.md,
+    minHeight: 180,
+    maxHeight: 340,
+    textAlignVertical: 'top',
+  },
+  reportActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md },
 });
 
 /** Locked behind the app PIN when one is set (fleet status reveals device names/hosts). */
