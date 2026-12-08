@@ -60,7 +60,7 @@ function HealthScreen() {
             <Banner
               tone="warn"
               icon="video-off-outline"
-              text={`${summary.videoLoss} camera input${summary.videoLoss === 1 ? '' : 's'} report no video signal (cable unplugged or camera off).`}
+              text={`${summary.videoLoss} camera input${summary.videoLoss === 1 ? ' reports' : 's report'} no video signal (cable unplugged or camera off).`}
             />
           ) : null}
 
@@ -100,8 +100,8 @@ function HealthRow({ device, health, first }: { device: Device; health: DeviceHe
   return (
     <Focusable
       accessibilityRole="button"
-      accessibilityLabel={`${device.name}: ${healthLabel(health.status)}. Open settings.`}
-      onPress={() => router.push({ pathname: '/devices/edit', params: { id: device.id } })}
+      accessibilityLabel={`${device.name}: ${healthLabel(health.status)}. Open diagnostics.`}
+      onPress={() => router.push({ pathname: '/recorder/[id]', params: { id: device.id } })}
       lift={1.02}
       hasTVPreferredFocus={first}
       style={(focused) => [styles.row, focused && styles.rowFocused]}

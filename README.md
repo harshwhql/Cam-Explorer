@@ -15,6 +15,10 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
   with a live badge on the grid (nothing is uploaded; camera and time only)
 - **Device health**: a fleet overview of which recorders are online, offline or need a sign-in fix,
   plus video-loss channels — checked with a single login attempt that never retries (no lockouts)
+- **Recorder diagnostics**: tap a recorder for model, serial, firmware, storage usage, clock drift
+  vs this device, and a per-channel signal list
+- **Snapshot**: capture a crisp still of any CP Plus / Dahua camera, read it full-screen, and
+  save or share it (download on web)
 - **Auto-cycle in full screen**: slideshow through cameras on a timer, pausing the instant you touch
   the remote
 - **Backup & transfer**: move your whole setup to another TV as plain text — recorders and display

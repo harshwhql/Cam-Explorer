@@ -129,7 +129,10 @@ export class DahuaClient {
 
   constructor(private readonly opts: DahuaClientOptions) {
     this.base = `${opts.scheme ?? 'http'}://${formatHostPort(opts.host, opts.port)}`;
-    this.fetchImpl = opts.fetchImpl ?? fetch;
+    // Wrap `fetch` rather than storing it bare: calling `this.fetchImpl(...)` would otherwise invoke
+    // the browser's fetch with the wrong `this` (the client), which throws "Illegal invocation" on
+    // web. React Native's global fetch is unbound, so this is a no-op there.
+    this.fetchImpl = opts.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
     this.timeoutMs = opts.timeoutMs ?? 6000;
     this.cnonce = opts.cnonce ?? randomCnonce;
   }

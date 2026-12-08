@@ -150,6 +150,11 @@ export default function CameraScreen() {
     setActionBar(false);
     if (cam) router.push({ pathname: '/playback/[id]', params: { id: cam.id } });
   }, [cam]);
+  // Snapshots use the recorder's JPEG CGI, so they are available for CP Plus / Dahua cameras only.
+  const openSnapshot = useCallback(() => {
+    setActionBar(false);
+    if (cam) router.push({ pathname: '/snapshot/[id]', params: { id: cam.id } });
+  }, [cam]);
 
   const exitPtz = useCallback(() => {
     ptz.stop();
@@ -351,6 +356,7 @@ export default function CameraScreen() {
       {actionBar && !inPip ? (
         <View style={styles.actionBar}>
           {canPlayback ? <Button label="Recordings" icon="history" hasTVPreferredFocus onPress={openRecordings} /> : null}
+          {canPlayback ? <Button label="Snapshot" icon="camera-outline" onPress={openSnapshot} /> : null}
           {ptz.supported ? (
             <Button
               label="Move camera (PTZ)"
@@ -454,6 +460,7 @@ export default function CameraScreen() {
                 />
                 <Button icon="chevron-right" onPress={() => switchBy(1)} accessibilityLabel="Next camera" />
                 {canPlayback ? <Button icon="history" onPress={openRecordings} accessibilityLabel="Recordings" /> : null}
+                {canPlayback ? <Button icon="camera-outline" onPress={openSnapshot} accessibilityLabel="Snapshot" /> : null}
                 {ptz.supported ? (
                   <Button icon="arrow-all" selected={ptzMode} onPress={() => (ptzMode ? exitPtz() : setPtzMode(true))} accessibilityLabel="Camera control (PTZ)" />
                 ) : null}

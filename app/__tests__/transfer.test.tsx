@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
+import { DahuaClient } from '@/core/dahua';
 import { exportSetup } from '@/core/transfer';
 import { DEFAULT_SETTINGS, type DahuaDevice, type Settings } from '@/core/types';
 import { clearPasswordCache } from '@/storage/secrets';
@@ -61,6 +62,30 @@ describe('device health', () => {
     // Static summary tiles are always present.
     expect(screen.getByText('Online')).toBeTruthy();
     expect(screen.getByText('Offline')).toBeTruthy();
+  });
+});
+
+describe('recorder diagnostics', () => {
+  it('renders the diagnostics screen for a recorder', async () => {
+    await AsyncStorage.setItem(DEVICES_KEY, exportSetupStore([nvr]));
+    await renderRouter('./app', { initialUrl: '/recorder/nvr1' });
+    await waitFor(() => expect(screen.getByText('Home NVR')).toBeTruthy());
+    // Probe can't reach a real recorder in the test env, so it resolves to a non-online status.
+    await waitFor(() => expect(screen.getByText(/Offline|Unexpected response|Sign-in failed/)).toBeTruthy());
+  });
+});
+
+describe('snapshot', () => {
+  it('captures a still and offers to save it', async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a]).buffer;
+    const spy = jest.spyOn(DahuaClient.prototype, 'snapshot').mockResolvedValue(jpeg);
+    await AsyncStorage.setItem(DEVICES_KEY, exportSetupStore([nvr]));
+    await renderRouter('./app', { initialUrl: '/snapshot/nvr1:1' });
+    await waitFor(() => expect(screen.getByText('Gate')).toBeTruthy());
+    // On a successful capture the save control appears (jest runs as a native platform).
+    await waitFor(() => expect(screen.getByText(/Save \/ Share|Download/)).toBeTruthy());
+    expect(spy).toHaveBeenCalledWith(1);
+    spy.mockRestore();
   });
 });
 
