@@ -29,6 +29,10 @@ describe('SHORTCUT_GROUPS', () => {
     expect(all.some((s) => s.keyboard === '?')).toBe(true);
   });
 
+  it('documents the star/unstar shortcut', () => {
+    expect(allShortcuts().some((s) => /star/i.test(s.action) && s.keyboard === 'f')).toBe(true);
+  });
+
   it('allShortcuts flattens every item', () => {
     const total = SHORTCUT_GROUPS.reduce((n, g) => n + g.items.length, 0);
     expect(allShortcuts()).toHaveLength(total);

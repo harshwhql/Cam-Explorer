@@ -2,12 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { BackHandler, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PtzPad } from '@/components/PtzPad';
 import { PtzPresets } from '@/components/PtzPresets';
 import { LivePill, StreamOverlay } from '@/components/StreamStatus';
+import { toggleFavorite } from '@/core/arrange';
 import { stepIndex } from '@/core/layout';
 import { addPreset, nextFreeSlot, presetsFor, removePreset, renamePreset, setPresetsFor } from '@/core/presets';
 import type { PtzCode } from '@/core/dahua';
@@ -101,6 +102,24 @@ export default function CameraScreen() {
     },
     [cam, presets, ptz, settings.ptzPresets, updateSettings],
   );
+
+  const isFavorite = !!cam && settings.favorites.includes(cam.id);
+  const toggleFav = useCallback(() => {
+    if (!cam) return;
+    updateSettings({ favorites: toggleFavorite(settings.favorites, cam.id) });
+  }, [cam, settings.favorites, updateSettings]);
+
+  // Web/desktop: "f" stars or unstars the camera you're watching.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === 'f' || e.key === 'F') toggleFav();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [toggleFav]);
 
   const renamePresetTo = useCallback(
     // Rename only touches the on-device label; the recorder keeps the position under the same slot.
@@ -408,13 +427,19 @@ export default function CameraScreen() {
 
       {actionBar && !inPip ? (
         <View style={styles.actionBar}>
-          {canPlayback ? <Button label="Recordings" icon="history" hasTVPreferredFocus onPress={openRecordings} /> : null}
+          <Button
+            label={isFavorite ? 'Remove favourite' : 'Add to favourites'}
+            icon={isFavorite ? 'star' : 'star-outline'}
+            selected={isFavorite}
+            hasTVPreferredFocus
+            onPress={toggleFav}
+          />
+          {canPlayback ? <Button label="Recordings" icon="history" onPress={openRecordings} /> : null}
           {canPlayback ? <Button label="Snapshot" icon="camera-outline" onPress={openSnapshot} /> : null}
           {ptz.supported ? (
             <Button
               label="Move camera (PTZ)"
               icon="arrow-all"
-              hasTVPreferredFocus={!canPlayback}
               onPress={() => {
                 setActionBar(false);
                 setPtzMode(true);
@@ -436,7 +461,6 @@ export default function CameraScreen() {
               label={cycling ? 'Stop cycling' : 'Auto-cycle cameras'}
               icon="play-box-multiple-outline"
               selected={cycling}
-              hasTVPreferredFocus={!canPlayback && !ptz.supported}
               onPress={toggleCycle}
             />
           ) : null}
@@ -487,6 +511,11 @@ export default function CameraScreen() {
               </Text>
             </View>
             <View style={styles.badges} pointerEvents="none">
+              {isFavorite ? (
+                <View style={styles.soundBadge}>
+                  <Icon name="star" size={16} color={colors.warn} />
+                </View>
+              ) : null}
               <LivePill state={state} />
               {zoom.zoom > 1 ? (
                 <View style={styles.zoomBadge}>
@@ -534,6 +563,12 @@ export default function CameraScreen() {
                   accessibilityLabel="Zoom in"
                 />
                 <Button icon="chevron-right" onPress={() => switchBy(1)} accessibilityLabel="Next camera" />
+                <Button
+                  icon={isFavorite ? 'star' : 'star-outline'}
+                  selected={isFavorite}
+                  onPress={toggleFav}
+                  accessibilityLabel={isFavorite ? 'Remove favourite' : 'Add to favourites'}
+                />
                 {canPlayback ? <Button icon="history" onPress={openRecordings} accessibilityLabel="Recordings" /> : null}
                 {canPlayback ? <Button icon="camera-outline" onPress={openSnapshot} accessibilityLabel="Snapshot" /> : null}
                 {ptz.supported ? (

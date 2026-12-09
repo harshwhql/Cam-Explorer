@@ -36,6 +36,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { action: 'More actions (recordings, PTZ…)', remote: '▼', keyboard: '↓' },
       { action: 'Toggle sound', remote: 'OK', keyboard: 'Enter' },
       { action: 'Play / pause sound', remote: 'Play/Pause', keyboard: 'Space' },
+      { action: 'Star / unstar this camera', remote: '▼ (More)', keyboard: 'f' },
       { action: 'Back to the grid', remote: 'Back', keyboard: 'Esc' },
     ],
   },
