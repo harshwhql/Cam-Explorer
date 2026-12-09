@@ -198,6 +198,12 @@ function SettingsScreen() {
 
       <SectionTitle>Privacy & security</SectionTitle>
       <ListRow
+        title="Stored on this device"
+        subtitle="See exactly what's kept locally — nothing is uploaded"
+        icon="shield-lock-outline"
+        onPress={() => router.push('/data')}
+      />
+      <ListRow
         title="Viewing away from home"
         subtitle="Watch safely through a VPN — never open router ports"
         icon="earth"
