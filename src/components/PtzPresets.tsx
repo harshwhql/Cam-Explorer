@@ -17,6 +17,7 @@ export function PtzPresets({
   suggestedName,
   onGoto,
   onSave,
+  onRename,
   onDelete,
   onClose,
 }: {
@@ -25,20 +26,34 @@ export function PtzPresets({
   suggestedName: string;
   onGoto: (slot: number) => void;
   onSave: (name: string) => void;
+  onRename: (slot: number, name: string) => void;
   onDelete: (slot: number) => void;
   onClose: () => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState(suggestedName);
+  // The slot whose label is being edited inline, and the working text for it.
+  const [editSlot, setEditSlot] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
   const full = presets.length >= MAX_PRESETS;
 
   const beginAdd = () => {
+    setEditSlot(null);
     setName(suggestedName);
     setAdding(true);
   };
   const confirmAdd = () => {
     onSave(name);
     setAdding(false);
+  };
+  const beginRename = (p: PtzPreset) => {
+    setAdding(false);
+    setEditSlot(p.slot);
+    setEditName(p.name);
+  };
+  const confirmRename = () => {
+    if (editSlot !== null) onRename(editSlot, editName);
+    setEditSlot(null);
   };
 
   return (
@@ -53,37 +68,65 @@ export function PtzPresets({
         <Text style={styles.empty}>No presets yet. Aim the camera, then save this view.</Text>
       ) : (
         <View style={styles.list}>
-          {presets.map((p, i) => (
-            <View key={p.slot} style={styles.row}>
-              <Focusable
-                accessibilityRole="button"
-                accessibilityLabel={`Go to ${p.name}`}
-                hasTVPreferredFocus={i === 0}
-                onPress={() => onGoto(p.slot)}
-                lift={1.01}
-                style={(f) => [styles.goto, f && styles.gotoFocused]}
-              >
-                {(f) => (
-                  <>
-                    <Icon name="map-marker" size={18} color={f ? colors.bg : colors.accent} />
-                    <Text numberOfLines={1} style={[styles.name, f && styles.nameFocused]}>
-                      {p.name}
-                    </Text>
-                    <Text style={[styles.slot, f && styles.nameFocused]}>#{p.slot}</Text>
-                  </>
-                )}
-              </Focusable>
-              <Focusable
-                accessibilityRole="button"
-                accessibilityLabel={`Delete ${p.name}`}
-                onPress={() => onDelete(p.slot)}
-                lift={1.02}
-                style={(f) => [styles.del, f && styles.delFocused]}
-              >
-                {(f) => <Icon name="trash-can-outline" size={18} color={f ? colors.bg : colors.danger} />}
-              </Focusable>
-            </View>
-          ))}
+          {presets.map((p, i) =>
+            editSlot === p.slot ? (
+              <View key={p.slot} style={styles.editRow}>
+                <TextField
+                  label={`Rename preset #${p.slot}`}
+                  value={editName}
+                  onChangeText={setEditName}
+                  autoFocus
+                  maxLength={40}
+                  onSubmitEditing={confirmRename}
+                  style={styles.nameField}
+                  accessibilityLabel="Preset name"
+                />
+                <View style={styles.addActions}>
+                  <Button label="Save" icon="check" variant="primary" onPress={confirmRename} />
+                  <Button label="Cancel" icon="close" variant="ghost" onPress={() => setEditSlot(null)} />
+                </View>
+              </View>
+            ) : (
+              <View key={p.slot} style={styles.row}>
+                <Focusable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Go to ${p.name}`}
+                  hasTVPreferredFocus={i === 0}
+                  onPress={() => onGoto(p.slot)}
+                  lift={1.01}
+                  style={(f) => [styles.goto, f && styles.gotoFocused]}
+                >
+                  {(f) => (
+                    <>
+                      <Icon name="map-marker" size={18} color={f ? colors.bg : colors.accent} />
+                      <Text numberOfLines={1} style={[styles.name, f && styles.nameFocused]}>
+                        {p.name}
+                      </Text>
+                      <Text style={[styles.slot, f && styles.nameFocused]}>#{p.slot}</Text>
+                    </>
+                  )}
+                </Focusable>
+                <Focusable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rename ${p.name}`}
+                  onPress={() => beginRename(p)}
+                  lift={1.02}
+                  style={(f) => [styles.icon, f && styles.iconFocused]}
+                >
+                  {(f) => <Icon name="pencil-outline" size={18} color={f ? colors.bg : colors.textDim} />}
+                </Focusable>
+                <Focusable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${p.name}`}
+                  onPress={() => onDelete(p.slot)}
+                  lift={1.02}
+                  style={(f) => [styles.icon, f && styles.delFocused]}
+                >
+                  {(f) => <Icon name="trash-can-outline" size={18} color={f ? colors.bg : colors.danger} />}
+                </Focusable>
+              </View>
+            ),
+          )}
         </View>
       )}
 
@@ -143,7 +186,7 @@ const styles = StyleSheet.create({
   name: { flex: 1, color: colors.text, fontSize: type.body, fontWeight: '600' },
   nameFocused: { color: colors.bg },
   slot: { color: colors.textFaint, fontSize: type.caption, fontWeight: '700' },
-  del: {
+  icon: {
     width: 48,
     alignItems: 'center',
     justifyContent: 'center',
@@ -152,9 +195,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  iconFocused: { backgroundColor: colors.focus, borderColor: colors.focus },
   delFocused: { backgroundColor: colors.danger, borderColor: colors.danger },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md },
   addRow: { marginTop: space.sm, gap: space.sm },
+  editRow: { gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.focus },
   nameField: { marginBottom: 0 },
   addActions: { flexDirection: 'row', gap: space.md },
 });

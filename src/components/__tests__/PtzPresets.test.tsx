@@ -11,6 +11,7 @@ const presets: PtzPreset[] = [
 async function setup(overrides: Partial<React.ComponentProps<typeof PtzPresets>> = {}) {
   const onGoto = jest.fn();
   const onSave = jest.fn();
+  const onRename = jest.fn();
   const onDelete = jest.fn();
   const onClose = jest.fn();
   await render(
@@ -19,12 +20,13 @@ async function setup(overrides: Partial<React.ComponentProps<typeof PtzPresets>>
       suggestedName="Preset 3"
       onGoto={onGoto}
       onSave={onSave}
+      onRename={onRename}
       onDelete={onDelete}
       onClose={onClose}
       {...overrides}
     />,
   );
-  return { onGoto, onSave, onDelete, onClose };
+  return { onGoto, onSave, onRename, onDelete, onClose };
 }
 
 describe('PtzPresets', () => {
@@ -48,6 +50,26 @@ describe('PtzPresets', () => {
     await fireEvent.changeText(field, 'Back fence');
     await fireEvent.press(screen.getByText('Save'));
     expect(onSave).toHaveBeenCalledWith('Back fence');
+  });
+
+  it('renames a preset inline, pre-filling its current name', async () => {
+    const { onRename } = await setup();
+    await fireEvent.press(screen.getByLabelText('Rename Driveway'));
+    const field = screen.getByLabelText('Preset name');
+    expect(field.props.value).toBe('Driveway'); // pre-filled with current label
+    await fireEvent.changeText(field, 'Front drive');
+    await fireEvent.press(screen.getByText('Save'));
+    expect(onRename).toHaveBeenCalledWith(1, 'Front drive');
+  });
+
+  it('cancels a rename without calling onRename', async () => {
+    const { onRename } = await setup();
+    await fireEvent.press(screen.getByLabelText('Rename Gate'));
+    await fireEvent.changeText(screen.getByLabelText('Preset name'), 'Nope');
+    await fireEvent.press(screen.getByText('Cancel'));
+    expect(onRename).not.toHaveBeenCalled();
+    // Back to the normal row.
+    expect(screen.getByLabelText('Go to Gate')).toBeTruthy();
   });
 
   it('disables saving when all slots are used', async () => {

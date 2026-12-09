@@ -9,7 +9,7 @@ import { PtzPad } from '@/components/PtzPad';
 import { PtzPresets } from '@/components/PtzPresets';
 import { LivePill, StreamOverlay } from '@/components/StreamStatus';
 import { stepIndex } from '@/core/layout';
-import { addPreset, nextFreeSlot, presetsFor, removePreset, setPresetsFor } from '@/core/presets';
+import { addPreset, nextFreeSlot, presetsFor, removePreset, renamePreset, setPresetsFor } from '@/core/presets';
 import type { PtzCode } from '@/core/dahua';
 import { NO_ZOOM, PAN_STEP, dragPan, panBy, pinchZoom, stepZoom, type ZoomState } from '@/core/zoom';
 import { useAppActive, usePip } from '@/hooks/lifecycle';
@@ -100,6 +100,16 @@ export default function CameraScreen() {
       updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, removePreset(presets, slot)) });
     },
     [cam, presets, ptz, settings.ptzPresets, updateSettings],
+  );
+
+  const renamePresetTo = useCallback(
+    // Rename only touches the on-device label; the recorder keeps the position under the same slot.
+    (slot: number, name: string) => {
+      if (!cam) return;
+      const next = renamePreset(presets, slot, name);
+      if (next !== presets) updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, next) });
+    },
+    [cam, presets, settings.ptzPresets, updateSettings],
   );
   const [actionBar, setActionBar] = useState(false);
   const actionBarRef = useRef(false);
@@ -446,6 +456,7 @@ export default function CameraScreen() {
           suggestedName={`Preset ${nextFreeSlot(presets) ?? presets.length + 1}`}
           onGoto={recallPreset}
           onSave={savePresetAs}
+          onRename={renamePresetTo}
           onDelete={deletePreset}
           onClose={() => setPresetsOpen(false)}
         />
