@@ -38,7 +38,8 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
 - Display options: letterbox or fill-and-crop tiles, 12/24-hour clock with optional seconds
 - Optional PIN lock for settings or the whole app, with brute-force protection
 - Recording playback (CP Plus / Dahua): 24 h timeline with motion markers, jump between events
-- Pan/tilt/zoom control for PTZ cameras (hold to move, with remote or touch)
+- Pan/tilt/zoom control for PTZ cameras (hold to move, with remote or touch), plus **presets**:
+  save camera positions and recall them in a tap (positions live on the recorder; names stay on-device)
 - Finds recorders on the network (ONVIF) and auto-detects channels and camera names
 - Private by design: LAN only, no cloud, no account, no analytics; passwords stored encrypted
   (Android Keystore) and never auto-retried, to avoid recorder account lockouts

@@ -137,4 +137,34 @@ describe('feature settings', () => {
     const s = sanitizeSettings({ motionAware: false, motionPopup: true, favorites: ['d1:2', 7, '<x>'], cameraOrder: 'no' });
     expect(s).toMatchObject({ motionAware: false, motionPopup: true, favorites: ['d1:2'], cameraOrder: [] });
   });
+
+  it('defaults ptzPresets to an empty map', () => {
+    expect(sanitizeSettings({}).ptzPresets).toEqual({});
+  });
+
+  it('sanitises ptzPresets: valid slots/names kept, junk dropped, sorted', () => {
+    const s = sanitizeSettings({
+      ptzPresets: {
+        'nvr1:1': [
+          { slot: 3, name: 'Gate' },
+          { slot: 1, name: '  Driveway  ' },
+          { slot: 999, name: 'bad slot' },
+          { slot: 3, name: 'dup slot ignored' },
+          { slot: 2, name: '' }, // empty name → "Preset 2"
+        ],
+        'bad:cam': 'not an array',
+      },
+    });
+    expect(s.ptzPresets['nvr1:1']).toEqual([
+      { slot: 1, name: 'Driveway' },
+      { slot: 2, name: 'Preset 2' },
+      { slot: 3, name: 'Gate' },
+    ]);
+    expect('bad:cam' in s.ptzPresets).toBe(false);
+  });
+
+  it('caps presets per camera at the maximum', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ slot: i + 1, name: `P${i + 1}` }));
+    expect(sanitizeSettings({ ptzPresets: { 'nvr1:1': many } }).ptzPresets['nvr1:1']!.length).toBeLessThanOrEqual(6);
+  });
 });

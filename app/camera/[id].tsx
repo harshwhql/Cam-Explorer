@@ -1,13 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PtzPad } from '@/components/PtzPad';
+import { PtzPresets } from '@/components/PtzPresets';
 import { LivePill, StreamOverlay } from '@/components/StreamStatus';
 import { stepIndex } from '@/core/layout';
+import { addPreset, nextFreeSlot, presetsFor, removePreset, setPresetsFor } from '@/core/presets';
 import type { PtzCode } from '@/core/dahua';
 import { NO_ZOOM, PAN_STEP, dragPan, panBy, pinchZoom, stepZoom, type ZoomState } from '@/core/zoom';
 import { useAppActive, usePip } from '@/hooks/lifecycle';
@@ -63,7 +65,42 @@ export default function CameraScreen() {
   const source = cam && warm ? sourceForCamera(device, cam, settings.fullscreenQuality) : null;
   const { state, nativeSource, onStatus, retryNow } = useStream(source, appActive);
   const ptz = usePtz(device, cam?.channel);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const [ptzMode, setPtzMode] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const presetsOpenRef = useRef(false);
+  useEffect(() => {
+    presetsOpenRef.current = presetsOpen;
+  }, [presetsOpen]);
+  const presets = useMemo(() => (cam ? presetsFor(settings.ptzPresets, cam.id) : []), [cam, settings.ptzPresets]);
+
+  const recallPreset = useCallback(
+    (slot: number) => {
+      ptz.goToPreset(slot);
+      setPresetsOpen(false);
+    },
+    [ptz],
+  );
+
+  const savePresetAs = useCallback(
+    async (name: string) => {
+      if (!cam) return;
+      const added = addPreset(presets, name);
+      if (!added) return;
+      const ok = await ptz.savePreset(added.preset.slot);
+      if (ok) updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, added.list) });
+    },
+    [cam, presets, ptz, settings.ptzPresets, updateSettings],
+  );
+
+  const deletePreset = useCallback(
+    (slot: number) => {
+      if (!cam) return;
+      void ptz.clearPreset(slot); // best-effort on the recorder; the local label goes regardless
+      updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, removePreset(presets, slot)) });
+    },
+    [cam, presets, ptz, settings.ptzPresets, updateSettings],
+  );
   const [actionBar, setActionBar] = useState(false);
   const actionBarRef = useRef(false);
   useEffect(() => {
@@ -176,6 +213,10 @@ export default function CameraScreen() {
   // Back while zoomed steps the zoom out instead of leaving the camera.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (presetsOpenRef.current) {
+        setPresetsOpen(false);
+        return true;
+      }
       if (actionBarRef.current) {
         setActionBar(false);
         return true;
@@ -239,6 +280,8 @@ export default function CameraScreen() {
   });
 
   useRemote((evt) => {
+    // The presets overlay owns the remote while it is open (its own focusables handle D-pad/OK).
+    if (presetsOpenRef.current) return;
     if (actionBarRef.current) {
       if (evt.eventType === 'up') setActionBar(false);
       return;
@@ -368,6 +411,16 @@ export default function CameraScreen() {
               }}
             />
           ) : null}
+          {ptz.supported && ptz.caps.presets ? (
+            <Button
+              label="Presets"
+              icon="map-marker-radius-outline"
+              onPress={() => {
+                setActionBar(false);
+                setPresetsOpen(true);
+              }}
+            />
+          ) : null}
           {cameras.length > 1 ? (
             <Button
               label={cycling ? 'Stop cycling' : 'Auto-cycle cameras'}
@@ -385,6 +438,17 @@ export default function CameraScreen() {
         <View style={styles.ptzPad} pointerEvents="box-none">
           <PtzPad zoom={ptz.caps.zoom} moving={ptz.moving} onStart={ptz.start} onStop={ptz.stop} onClose={exitPtz} />
         </View>
+      ) : null}
+
+      {presetsOpen && !inPip ? (
+        <PtzPresets
+          presets={presets}
+          suggestedName={`Preset ${nextFreeSlot(presets) ?? presets.length + 1}`}
+          onGoto={recallPreset}
+          onSave={savePresetAs}
+          onDelete={deletePreset}
+          onClose={() => setPresetsOpen(false)}
+        />
       ) : null}
 
       {digits && !inPip ? (
@@ -463,6 +527,9 @@ export default function CameraScreen() {
                 {canPlayback ? <Button icon="camera-outline" onPress={openSnapshot} accessibilityLabel="Snapshot" /> : null}
                 {ptz.supported ? (
                   <Button icon="arrow-all" selected={ptzMode} onPress={() => (ptzMode ? exitPtz() : setPtzMode(true))} accessibilityLabel="Camera control (PTZ)" />
+                ) : null}
+                {ptz.supported && ptz.caps.presets ? (
+                  <Button icon="map-marker-radius-outline" onPress={() => setPresetsOpen(true)} accessibilityLabel="Presets" />
                 ) : null}
                 {cameras.length > 1 ? (
                   <Button icon="play-box-multiple-outline" selected={cycling} onPress={toggleCycle} accessibilityLabel={cycling ? 'Stop auto-cycle' : 'Auto-cycle cameras'} />

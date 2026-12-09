@@ -105,6 +105,17 @@ export interface Settings {
   groups: CameraGroup[];
   /** Group currently filtering the grid (id), or null for all cameras. */
   activeGroup: string | null;
+  /**
+   * Saved PTZ preset positions, keyed by camera id. The recorder stores the actual position
+   * (by slot number); only the user's friendly label is kept here, on-device.
+   */
+  ptzPresets: Record<string, PtzPreset[]>;
+}
+
+/** A saved pan/tilt/zoom position. `slot` is the recorder preset number (1–255). */
+export interface PtzPreset {
+  slot: number;
+  name: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -130,4 +141,5 @@ export const DEFAULT_SETTINGS: Settings = {
   favorites: [],
   groups: [],
   activeGroup: null,
+  ptzPresets: {},
 };

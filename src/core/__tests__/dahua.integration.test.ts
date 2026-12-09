@@ -296,11 +296,15 @@ describe('PTZ', () => {
       await client.ptzMove(1, 'start', 'Left', 99);
       await client.ptzMove(1, 'stop', 'Left');
       await client.ptzPreset(1, 3);
+      await client.ptzSetPreset(1, 4);
+      await client.ptzClearPreset(1, 4);
       const urls = nvr.log.filter((r) => r.auth && r.url.includes('ptz.cgi?action=st')).map((r) => r.url);
       expect(urls).toEqual([
         '/cgi-bin/ptz.cgi?action=start&channel=1&code=Left&arg1=0&arg2=8&arg3=0',
         '/cgi-bin/ptz.cgi?action=stop&channel=1&code=Left&arg1=0&arg2=4&arg3=0',
         '/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=3&arg3=0',
+        '/cgi-bin/ptz.cgi?action=start&channel=1&code=SetPreset&arg1=0&arg2=4&arg3=0',
+        '/cgi-bin/ptz.cgi?action=start&channel=1&code=ClearPreset&arg1=0&arg2=4&arg3=0',
       ]);
     } finally {
       await nvr.close();
@@ -312,6 +316,8 @@ describe('PTZ', () => {
     await expect(client.ptzMove(1, 'start', 'Reboot' as never)).rejects.toMatchObject({ code: 'http' });
     await expect(client.ptzMove(0, 'start', 'Up')).rejects.toMatchObject({ code: 'http' });
     await expect(client.ptzPreset(1, 0)).rejects.toMatchObject({ code: 'http' });
+    await expect(client.ptzSetPreset(1, 256)).rejects.toMatchObject({ code: 'http' });
+    await expect(client.ptzClearPreset(1, 0)).rejects.toMatchObject({ code: 'http' });
   });
 });
 
