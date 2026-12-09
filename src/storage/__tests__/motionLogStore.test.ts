@@ -52,4 +52,23 @@ describe('motionLogStore', () => {
     expect(useMotionLogStore.getState().log).toEqual([]);
     expect(await AsyncStorage.getItem(MOTIONLOG_KEY)).toBeNull();
   });
+
+  it('clearCamera forgets one camera and keeps the rest', () => {
+    const s = useMotionLogStore.getState();
+    s.record({}, map({ 'd1:1': [1000, 1000], 'd1:2': [1000, 1000] }), 1000);
+    expect(useMotionLogStore.getState().log).toHaveLength(2);
+
+    s.clearCamera('d1:1');
+    const log = useMotionLogStore.getState().log;
+    expect(log).toHaveLength(1);
+    expect(log[0]!.cameraId).toBe('d1:2');
+  });
+
+  it('clearCamera is a no-op (same reference) when the camera has no events', () => {
+    const s = useMotionLogStore.getState();
+    s.record({}, map({ 'd1:1': [1000, 1000] }), 1000);
+    const before = useMotionLogStore.getState().log;
+    s.clearCamera('d1:9');
+    expect(useMotionLogStore.getState().log).toBe(before);
+  });
 });

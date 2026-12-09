@@ -63,6 +63,8 @@ describe('activity insights', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Cam 4' }));
     await waitFor(() => expect(screen.queryAllByLabelText('Play Cam 2 recording')).toHaveLength(0));
     expect(screen.getByLabelText('Play Cam 4 recording')).toBeTruthy();
+    // A per-camera clear action appears while filtered.
+    expect(screen.getByText('Clear Cam 4 history')).toBeTruthy();
 
     // Back to All.
     await fireEvent.press(screen.getByRole('button', { name: 'All' }));

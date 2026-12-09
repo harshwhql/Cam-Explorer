@@ -28,6 +28,7 @@ import { colors, isTV, radius, space, type } from '@/ui/theme';
 export default function ActivityScreen() {
   const log = useMotionLogStore((s) => s.log);
   const clearAll = useMotionLogStore((s) => s.clearAll);
+  const clearCamera = useMotionLogStore((s) => s.clearCamera);
   const { cameras, byDevice } = useCameras();
   const hour24 = useAppStore((s) => s.settings.clock24h);
   const seconds = useAppStore((s) => s.settings.showSeconds);
@@ -66,6 +67,19 @@ export default function ActivityScreen() {
     Alert.alert('Clear activity?', 'This removes the local motion history on this device.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Clear', style: 'destructive', onPress: () => clearAll() },
+    ]);
+
+  const confirmClearCamera = (id: string, name: string) =>
+    Alert.alert(`Clear ${name} history?`, 'This forgets this camera’s motion history on this device. Other cameras are unaffected.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear',
+        style: 'destructive',
+        onPress: () => {
+          clearCamera(id);
+          setFilter(null);
+        },
+      },
     ]);
 
   const shareReport = async () => {
@@ -141,6 +155,18 @@ export default function ActivityScreen() {
                 />
               ))}
             </ChipRow>
+          ) : null}
+
+          {activeFilter ? (
+            <View style={styles.cameraActions}>
+              <Button
+                icon="trash-can-outline"
+                label={`Clear ${nameOf(activeFilter)} history`}
+                variant="ghost"
+                compact
+                onPress={() => confirmClearCamera(activeFilter, nameOf(activeFilter))}
+              />
+            </View>
           ) : null}
 
           {events.length === 0 ? (
@@ -275,6 +301,7 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, alignSelf: 'stretch', marginVertical: space.xs, backgroundColor: colors.border },
   windows: { marginHorizontal: -space.xs, marginBottom: space.sm },
   filters: { marginHorizontal: -space.xs },
+  cameraActions: { flexDirection: 'row', marginTop: -space.xs, marginBottom: space.xs },
   noneHere: { color: colors.textDim, fontSize: type.label, paddingVertical: space.lg, textAlign: 'center' },
   row: {
     flexDirection: 'row',
