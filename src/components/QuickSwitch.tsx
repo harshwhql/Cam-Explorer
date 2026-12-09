@@ -17,6 +17,7 @@ export function QuickSwitch({
   motion,
   favorites,
   recentIds = [],
+  lastSeenLabel,
   onSelect,
   onClose,
 }: {
@@ -25,6 +26,8 @@ export function QuickSwitch({
   favorites: string[];
   /** Camera ids with recent motion, most-recent first — shown first when the search is empty. */
   recentIds?: string[];
+  /** Short "last motion" age for a camera (e.g. "3m"), or undefined when there's none to show. */
+  lastSeenLabel?: (cameraId: string) => string | undefined;
   onSelect: (camera: Camera) => void;
   onClose: () => void;
 }) {
@@ -78,7 +81,9 @@ export function QuickSwitch({
         {results.length === 0 ? (
           <Text style={styles.empty}>No cameras match “{query.trim()}”.</Text>
         ) : (
-          results.map((r, i) => (
+          results.map((r, i) => {
+            const ageLabel = lastSeenLabel?.(r.camera.id);
+            return (
             <View key={r.camera.id}>
               {recentCount > 0 && i === 0 ? <Text style={styles.section}>Recently active</Text> : null}
               {recentCount > 0 && i === recentCount ? <Text style={styles.section}>All cameras</Text> : null}
@@ -105,13 +110,21 @@ export function QuickSwitch({
                   {favorites.includes(r.camera.id) ? (
                     <Icon name="star" size={15} color={focused ? colors.bg : colors.warn} />
                   ) : null}
-                  {motion[r.camera.id] ? <View style={styles.motionDot} /> : null}
+                  {motion[r.camera.id] ? (
+                    <View style={styles.motionDot} />
+                  ) : ageLabel ? (
+                    <View style={styles.agePill}>
+                      <Icon name="motion-sensor" size={11} color={focused ? colors.bg : colors.textDim} />
+                      <Text style={[styles.ageText, focused && styles.textFocused]}>{ageLabel}</Text>
+                    </View>
+                  ) : null}
                   <Icon name="chevron-right" size={20} color={focused ? colors.bg : colors.textFaint} />
                 </>
               )}
               </Focusable>
             </View>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </Overlay>
@@ -165,4 +178,6 @@ const styles = StyleSheet.create({
   textFocused: { color: colors.bg },
   subFocused: { color: '#3A4554' },
   motionDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warn },
+  agePill: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  ageText: { color: colors.textDim, fontSize: type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

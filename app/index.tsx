@@ -380,6 +380,7 @@ function LiveScreen() {
           motion={motion}
           favorites={settings.favorites}
           recentIds={recentCameraIds}
+          lastSeenLabel={lastSeenLabel}
           onSelect={(cam) => {
             setShowSwitch(false);
             openCamera(cam);
