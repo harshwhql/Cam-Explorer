@@ -14,8 +14,8 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
   with the search empty it leads with recently-active cameras, then favourites, then the rest
 - **Recent activity**: a local, on-device motion history you can review and tap to open the camera —
   with a live badge on the grid (nothing is uploaded; camera and time only). An insights header
-  (events in 24 h, cameras, active now), a per-camera filter, and a plain-text **activity report**
-  (per-camera counts and time-in-motion) you can share or copy
+  (events, cameras, active now), a **1 h / 24 h / 7 d** time-window selector, a per-camera filter,
+  and a plain-text **activity report** (per-camera counts and time-in-motion) you can share or copy
 - **Device health**: a fleet overview of which recorders are online, offline or need a sign-in fix,
   plus video-loss channels — checked with a single login attempt that never retries (no lockouts);
   export a plain-text **health report** to share or keep (names and LAN addresses only, never passwords)
@@ -34,15 +34,21 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
   show a compact "last motion" age (e.g. 11m) from the local history; optional pop-up window on
   motion while you watch something else
 - **Active cameras first** (optional): reorder the live grid so cameras with motion float to the front
-- Favourites, custom camera order, digital zoom, number-key camera jump, picture-in-picture
+- **Favourites**: star a camera from the manage screen or straight from its full-screen view
+  (button, badge, or the `f` key), then filter the live grid to just your favourites with a one-tap chip
+- Custom camera order, digital zoom, number-key camera jump, picture-in-picture
 - Display options: letterbox or fill-and-crop tiles, 12/24-hour clock with optional seconds
 - **Keyboard & remote help**: a built-in reference for every control (TV remote and keyboard), from
   Settings or by pressing `?` on web/desktop
 - Optional PIN lock for settings or the whole app, with brute-force protection
 - Recording playback (CP Plus / Dahua): 24 h timeline with motion markers, jump between events
 - Pan/tilt/zoom control for PTZ cameras (hold to move, with remote or touch), plus **presets**:
-  save camera positions and recall them in a tap (positions live on the recorder; names stay on-device)
+  save, recall, rename and delete camera positions in a tap (positions live on the recorder;
+  names stay on-device)
 - Finds recorders on the network (ONVIF) and auto-detects channels and camera names
+- **Stored on this device**: a transparent, counts-only inventory of everything kept locally
+  (recorders, cameras, groups, favourites, presets, motion events) with one-tap links to review,
+  clear or move it — under Settings → Privacy & security
 - Private by design: LAN only, no cloud, no account, no analytics; passwords stored encrypted
   (Android Keystore) and never auto-retried, to avoid recorder account lockouts
 
@@ -93,6 +99,7 @@ The app shows the full guide under **Settings → Viewing away from home**.
 | Full screen | ‹ › buttons | ◀ ▶ | Previous / next camera |
 | Full screen | Sound button | OK | Sound on/off |
 | Full screen | Pinch / drag, zoom buttons | ▲ to zoom, arrows to move, OK zoom more | Digital zoom |
+| Full screen | Star button (`f` on web) | ▼ → Favourite | Star / unstar this camera |
 | Anywhere | — | Number keys | Jump to camera N |
 | Full screen | Recordings button | ▼ → Recordings | Timeline playback (◀ ▶ 1 min, CH± 10 min, ⏪ ⏩ events) |
 | Full screen (PTZ camera) | PTZ button, hold arrows | ▼, then hold arrows / CH± | Move / zoom the camera |
