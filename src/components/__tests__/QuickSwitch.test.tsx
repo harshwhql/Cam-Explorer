@@ -10,11 +10,15 @@ const cam = (id: string, name: string, deviceName = 'Home NVR'): Camera => {
 };
 const cameras = [cam('d1:1', 'Front Door'), cam('d1:2', 'Back Garden'), cam('d1:3', 'Driveway')];
 
-async function renderQS(motion: MotionMap = {}, favorites: string[] = []) {
+async function renderQS(
+  motion: MotionMap = {},
+  favorites: string[] = [],
+  extra: Partial<React.ComponentProps<typeof QuickSwitch>> = {},
+) {
   const onSelect = jest.fn();
   const onClose = jest.fn();
   await render(
-    <QuickSwitch cameras={cameras} motion={motion} favorites={favorites} onSelect={onSelect} onClose={onClose} />,
+    <QuickSwitch cameras={cameras} motion={motion} favorites={favorites} onSelect={onSelect} onClose={onClose} {...extra} />,
   );
   return { onSelect, onClose };
 }
@@ -52,6 +56,17 @@ describe('QuickSwitch', () => {
     await renderQS();
     await fireEvent.changeText(screen.getByLabelText('Search cameras'), 'zzzz');
     expect(screen.getByText(/No cameras match/)).toBeTruthy();
+  });
+
+  it('shows a last-motion age for cameras that have one, but not under live motion', async () => {
+    await renderQS(
+      { 'd1:1': { since: 1, lastSeen: 2 } }, // Front Door is live → dot, no age
+      [],
+      { lastSeenLabel: (id) => (id === 'd1:2' ? '3m' : undefined) },
+    );
+    // Back Garden shows its age; Front Door (live) and Driveway (none) do not.
+    expect(screen.getByText('3m')).toBeTruthy();
+    expect(screen.queryAllByText('3m')).toHaveLength(1);
   });
 
   it('closes when the close button is pressed', async () => {

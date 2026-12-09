@@ -13,6 +13,12 @@ export interface PtzController {
   moving: PtzCode | null;
   start(code: PtzCode): void;
   stop(): void;
+  /** Move to a saved preset slot (1–255). Fire-and-forget, like a move. */
+  goToPreset(slot: number): void;
+  /** Save the camera's current position into a slot. Resolves true on success. */
+  savePreset(slot: number): Promise<boolean>;
+  /** Erase a preset slot on the recorder. Resolves true on success. */
+  clearPreset(slot: number): Promise<boolean>;
 }
 
 /**
@@ -68,8 +74,47 @@ export function usePtz(device: Device | undefined, channel: number | undefined, 
     [channel, speed, stop],
   );
 
+  const goToPreset = useCallback(
+    (slot: number) => {
+      if (!client.current || !channel) return;
+      // Recall interrupts any live move so the camera is not fighting two commands.
+      if (movingRef.current) stop();
+      client.current.ptzPreset(channel, slot).catch(() => undefined);
+    },
+    [channel, stop],
+  );
+
+  const savePreset = useCallback(
+    async (slot: number): Promise<boolean> => {
+      if (!client.current || !channel) return false;
+      try {
+        await client.current.ptzSetPreset(channel, slot);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [channel],
+  );
+
+  const clearPreset = useCallback(
+    async (slot: number): Promise<boolean> => {
+      if (!client.current || !channel) return false;
+      try {
+        await client.current.ptzClearPreset(channel, slot);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [channel],
+  );
+
   // Never leave a camera moving when the screen goes away.
   useEffect(() => () => stop(), [stop]);
 
-  return useMemo(() => ({ caps, supported: hasPtz(caps), moving, start, stop }), [caps, moving, start, stop]);
+  return useMemo(
+    () => ({ caps, supported: hasPtz(caps), moving, start, stop, goToPreset, savePreset, clearPreset }),
+    [caps, moving, start, stop, goToPreset, savePreset, clearPreset],
+  );
 }

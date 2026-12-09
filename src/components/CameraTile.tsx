@@ -32,6 +32,8 @@ export interface CameraTileProps {
   snapshotIntervalMs?: number;
   /** Recorder reports motion on this camera right now. */
   motion?: boolean;
+  /** Compact "last motion" age (e.g. "14m"), shown in the label bar when the camera is idle. */
+  lastSeenLabel?: string;
   favorite?: boolean;
   /** How video fills the tile (letterbox vs crop). */
   fill?: GridFill;
@@ -52,6 +54,7 @@ function CameraTileImpl({
   mode = 'live',
   snapshotIntervalMs,
   motion = false,
+  lastSeenLabel,
   favorite = false,
   fill: fillMode = 'contain',
 }: CameraTileProps) {
@@ -124,6 +127,12 @@ function CameraTileImpl({
               <Text numberOfLines={1} style={styles.labelText}>
                 {camera.name}
               </Text>
+              {!motion && lastSeenLabel ? (
+                <View style={styles.lastSeen}>
+                  <Icon name="motion-sensor" size={11} color={colors.textDim} />
+                  <Text style={styles.lastSeenText}>{lastSeenLabel}</Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
           {motion && !focused ? <MotionRing /> : null}
@@ -207,6 +216,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     backgroundColor: colors.overlay,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  labelText: { color: colors.text, fontSize: type.label, fontWeight: '600' },
+  labelText: { flex: 1, color: colors.text, fontSize: type.label, fontWeight: '600' },
+  lastSeen: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  lastSeenText: { color: colors.textDim, fontSize: 10, fontWeight: '700' },
 });

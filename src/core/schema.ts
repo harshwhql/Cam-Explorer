@@ -4,7 +4,8 @@ import { sanitizeIdList } from './arrange';
 import { clampActiveGroup, sanitizeGroups } from './groups';
 import { GRID_LAYOUTS } from './layout';
 import { DEFAULT_SETTINGS } from './types';
-import type { ChannelConfig, Device, GridFill, GridLayout, Settings, StreamQuality, Transport } from './types';
+import type { ChannelConfig, Device, GridFill, GridLayout, GridSort, PtzPreset, Settings, StreamQuality, Transport } from './types';
+import { MAX_PRESETS } from './presets';
 import { validateHost, validatePort, validateUsername } from './validation';
 import { parseRtspUrl } from './rtsp';
 
@@ -17,6 +18,7 @@ const int = (v: unknown, fallback: number): number => (typeof v === 'number' && 
 const transport = (v: unknown): Transport => (v === 'udp' ? 'udp' : 'tcp');
 const quality = (v: unknown, fallback: StreamQuality): StreamQuality => (v === 'main' || v === 'sub' ? v : fallback);
 const gridFill = (v: unknown, fallback: GridFill): GridFill => (v === 'cover' || v === 'contain' ? v : fallback);
+const gridSort = (v: unknown, fallback: GridSort): GridSort => (v === 'manual' || v === 'activity' ? v : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -85,6 +87,30 @@ export function sanitizeDevices(raw: unknown): Device[] {
   return out;
 }
 
+/** Validate persisted PTZ presets (untrusted): slot 1–255, non-empty name, capped per camera. */
+function sanitizePtzPresets(raw: unknown): Record<string, PtzPreset[]> {
+  if (!isObj(raw)) return {};
+  const out: Record<string, PtzPreset[]> = {};
+  let cameras = 0;
+  for (const [cameraId, value] of Object.entries(raw)) {
+    if (!cameraId || cameraId.length > 80 || !Array.isArray(value)) continue;
+    if (++cameras > 256) break;
+    const seen = new Set<number>();
+    const list: PtzPreset[] = [];
+    for (const p of value) {
+      if (!isObj(p)) continue;
+      const slot = int(p.slot, -1);
+      if (slot < 1 || slot > 255 || seen.has(slot)) continue;
+      const name = str(p.name).trim().slice(0, 40) || `Preset ${slot}`;
+      seen.add(slot);
+      list.push({ slot, name });
+      if (list.length >= MAX_PRESETS) break;
+    }
+    if (list.length) out[cameraId] = list.sort((a, b) => a.slot - b.slot);
+  }
+  return out;
+}
+
 export function sanitizeSettings(raw: unknown): Settings {
   if (!isObj(raw)) return { ...DEFAULT_SETTINGS };
   const layout = GRID_LAYOUTS.includes(raw.layout as GridLayout) ? (raw.layout as GridLayout) : DEFAULT_SETTINGS.layout;
@@ -97,6 +123,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     gridQuality: quality(raw.gridQuality, DEFAULT_SETTINGS.gridQuality),
     fullscreenQuality: quality(raw.fullscreenQuality, DEFAULT_SETTINGS.fullscreenQuality),
     gridFill: gridFill(raw.gridFill, DEFAULT_SETTINGS.gridFill),
+    gridSort: gridSort(raw.gridSort, DEFAULT_SETTINGS.gridSort),
     showLabels: bool(raw.showLabels, DEFAULT_SETTINGS.showLabels),
     clock24h: bool(raw.clock24h, DEFAULT_SETTINGS.clock24h),
     showSeconds: bool(raw.showSeconds, DEFAULT_SETTINGS.showSeconds),
@@ -113,6 +140,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     favorites: sanitizeIdList(raw.favorites),
     groups,
     activeGroup,
+    ptzPresets: sanitizePtzPresets(raw.ptzPresets),
   };
 }
 

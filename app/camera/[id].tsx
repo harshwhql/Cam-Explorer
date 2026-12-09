@@ -1,15 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, type GestureResponderEvent, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PtzPad } from '@/components/PtzPad';
+import { PtzPresets } from '@/components/PtzPresets';
 import { LivePill, StreamOverlay } from '@/components/StreamStatus';
+import { toggleFavorite } from '@/core/arrange';
 import { stepIndex } from '@/core/layout';
+import { addPreset, nextFreeSlot, presetsFor, removePreset, renamePreset, setPresetsFor } from '@/core/presets';
 import type { PtzCode } from '@/core/dahua';
-import { NO_ZOOM, PAN_STEP, dragPan, panBy, pinchZoom, stepZoom, type ZoomState } from '@/core/zoom';
+import { NO_ZOOM, PAN_STEP, dragPan, panBy, pinchZoom, stepZoom, toggleZoomAt, type ZoomState } from '@/core/zoom';
 import { useAppActive, usePip } from '@/hooks/lifecycle';
 import { useDigitKeys } from '@/hooks/useDigitKeys';
 import { sourceForCamera, useCameras } from '@/hooks/useCameras';
@@ -43,6 +46,7 @@ export default function CameraScreen() {
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [zoom, setZoom] = useState<ZoomState>(NO_ZOOM);
   const zoomRef = useRef(zoom);
+  const lastTap = useRef({ t: 0, x: 0, y: 0 });
   const { width, height } = useWindowDimensions();
   const viewSize = useRef({ width, height });
   useEffect(() => {
@@ -63,7 +67,70 @@ export default function CameraScreen() {
   const source = cam && warm ? sourceForCamera(device, cam, settings.fullscreenQuality) : null;
   const { state, nativeSource, onStatus, retryNow } = useStream(source, appActive);
   const ptz = usePtz(device, cam?.channel);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const [ptzMode, setPtzMode] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const presetsOpenRef = useRef(false);
+  useEffect(() => {
+    presetsOpenRef.current = presetsOpen;
+  }, [presetsOpen]);
+  const presets = useMemo(() => (cam ? presetsFor(settings.ptzPresets, cam.id) : []), [cam, settings.ptzPresets]);
+
+  const recallPreset = useCallback(
+    (slot: number) => {
+      ptz.goToPreset(slot);
+      setPresetsOpen(false);
+    },
+    [ptz],
+  );
+
+  const savePresetAs = useCallback(
+    async (name: string) => {
+      if (!cam) return;
+      const added = addPreset(presets, name);
+      if (!added) return;
+      const ok = await ptz.savePreset(added.preset.slot);
+      if (ok) updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, added.list) });
+    },
+    [cam, presets, ptz, settings.ptzPresets, updateSettings],
+  );
+
+  const deletePreset = useCallback(
+    (slot: number) => {
+      if (!cam) return;
+      void ptz.clearPreset(slot); // best-effort on the recorder; the local label goes regardless
+      updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, removePreset(presets, slot)) });
+    },
+    [cam, presets, ptz, settings.ptzPresets, updateSettings],
+  );
+
+  const isFavorite = !!cam && settings.favorites.includes(cam.id);
+  const toggleFav = useCallback(() => {
+    if (!cam) return;
+    updateSettings({ favorites: toggleFavorite(settings.favorites, cam.id) });
+  }, [cam, settings.favorites, updateSettings]);
+
+  // Web/desktop: "f" stars or unstars the camera you're watching.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === 'f' || e.key === 'F') toggleFav();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [toggleFav]);
+
+  const renamePresetTo = useCallback(
+    // Rename only touches the on-device label; the recorder keeps the position under the same slot.
+    (slot: number, name: string) => {
+      if (!cam) return;
+      const next = renamePreset(presets, slot, name);
+      if (next !== presets) updateSettings({ ptzPresets: setPresetsFor(settings.ptzPresets, cam.id, next) });
+    },
+    [cam, presets, settings.ptzPresets, updateSettings],
+  );
   const [actionBar, setActionBar] = useState(false);
   const actionBarRef = useRef(false);
   useEffect(() => {
@@ -176,6 +243,10 @@ export default function CameraScreen() {
   // Back while zoomed steps the zoom out instead of leaving the camera.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (presetsOpenRef.current) {
+        setPresetsOpen(false);
+        return true;
+      }
       if (actionBarRef.current) {
         setActionBar(false);
         return true;
@@ -239,6 +310,8 @@ export default function CameraScreen() {
   });
 
   useRemote((evt) => {
+    // The presets overlay owns the remote while it is open (its own focusables handle D-pad/OK).
+    if (presetsOpenRef.current) return;
     if (actionBarRef.current) {
       if (evt.eventType === 'up') setActionBar(false);
       return;
@@ -300,8 +373,21 @@ export default function CameraScreen() {
     );
   }
 
-  const onPress = () => {
+  const onPress = (e?: GestureResponderEvent) => {
     if (ptzMode || actionBar) return;
+    // Touch: a quick second tap near the first toggles 2× zoom centred on that spot.
+    if (!isTV && e) {
+      const { locationX, locationY } = e.nativeEvent;
+      const now = Date.now();
+      const prev = lastTap.current;
+      if (now - prev.t < 280 && Math.hypot(locationX - prev.x, locationY - prev.y) < 40) {
+        lastTap.current = { t: 0, x: 0, y: 0 };
+        const { width: vw, height: vh } = viewSize.current;
+        changeZoom(toggleZoomAt(zoomRef.current, 2, locationX, locationY, vw, vh));
+        return;
+      }
+      lastTap.current = { t: now, x: locationX, y: locationY };
+    }
     if (state.phase === 'failed' && state.errorCode !== 'auth') {
       retryNow();
       poke();
@@ -355,16 +441,32 @@ export default function CameraScreen() {
 
       {actionBar && !inPip ? (
         <View style={styles.actionBar}>
-          {canPlayback ? <Button label="Recordings" icon="history" hasTVPreferredFocus onPress={openRecordings} /> : null}
+          <Button
+            label={isFavorite ? 'Remove favourite' : 'Add to favourites'}
+            icon={isFavorite ? 'star' : 'star-outline'}
+            selected={isFavorite}
+            hasTVPreferredFocus
+            onPress={toggleFav}
+          />
+          {canPlayback ? <Button label="Recordings" icon="history" onPress={openRecordings} /> : null}
           {canPlayback ? <Button label="Snapshot" icon="camera-outline" onPress={openSnapshot} /> : null}
           {ptz.supported ? (
             <Button
               label="Move camera (PTZ)"
               icon="arrow-all"
-              hasTVPreferredFocus={!canPlayback}
               onPress={() => {
                 setActionBar(false);
                 setPtzMode(true);
+              }}
+            />
+          ) : null}
+          {ptz.supported && ptz.caps.presets ? (
+            <Button
+              label="Presets"
+              icon="map-marker-radius-outline"
+              onPress={() => {
+                setActionBar(false);
+                setPresetsOpen(true);
               }}
             />
           ) : null}
@@ -373,7 +475,6 @@ export default function CameraScreen() {
               label={cycling ? 'Stop cycling' : 'Auto-cycle cameras'}
               icon="play-box-multiple-outline"
               selected={cycling}
-              hasTVPreferredFocus={!canPlayback && !ptz.supported}
               onPress={toggleCycle}
             />
           ) : null}
@@ -385,6 +486,18 @@ export default function CameraScreen() {
         <View style={styles.ptzPad} pointerEvents="box-none">
           <PtzPad zoom={ptz.caps.zoom} moving={ptz.moving} onStart={ptz.start} onStop={ptz.stop} onClose={exitPtz} />
         </View>
+      ) : null}
+
+      {presetsOpen && !inPip ? (
+        <PtzPresets
+          presets={presets}
+          suggestedName={`Preset ${nextFreeSlot(presets) ?? presets.length + 1}`}
+          onGoto={recallPreset}
+          onSave={savePresetAs}
+          onRename={renamePresetTo}
+          onDelete={deletePreset}
+          onClose={() => setPresetsOpen(false)}
+        />
       ) : null}
 
       {digits && !inPip ? (
@@ -412,6 +525,11 @@ export default function CameraScreen() {
               </Text>
             </View>
             <View style={styles.badges} pointerEvents="none">
+              {isFavorite ? (
+                <View style={styles.soundBadge}>
+                  <Icon name="star" size={16} color={colors.warn} />
+                </View>
+              ) : null}
               <LivePill state={state} />
               {zoom.zoom > 1 ? (
                 <View style={styles.zoomBadge}>
@@ -459,10 +577,19 @@ export default function CameraScreen() {
                   accessibilityLabel="Zoom in"
                 />
                 <Button icon="chevron-right" onPress={() => switchBy(1)} accessibilityLabel="Next camera" />
+                <Button
+                  icon={isFavorite ? 'star' : 'star-outline'}
+                  selected={isFavorite}
+                  onPress={toggleFav}
+                  accessibilityLabel={isFavorite ? 'Remove favourite' : 'Add to favourites'}
+                />
                 {canPlayback ? <Button icon="history" onPress={openRecordings} accessibilityLabel="Recordings" /> : null}
                 {canPlayback ? <Button icon="camera-outline" onPress={openSnapshot} accessibilityLabel="Snapshot" /> : null}
                 {ptz.supported ? (
                   <Button icon="arrow-all" selected={ptzMode} onPress={() => (ptzMode ? exitPtz() : setPtzMode(true))} accessibilityLabel="Camera control (PTZ)" />
+                ) : null}
+                {ptz.supported && ptz.caps.presets ? (
+                  <Button icon="map-marker-radius-outline" onPress={() => setPresetsOpen(true)} accessibilityLabel="Presets" />
                 ) : null}
                 {cameras.length > 1 ? (
                   <Button icon="play-box-multiple-outline" selected={cycling} onPress={toggleCycle} accessibilityLabel={cycling ? 'Stop auto-cycle' : 'Auto-cycle cameras'} />

@@ -1,5 +1,5 @@
 import { flushDigits, pushDigit } from '../digits';
-import { NO_ZOOM, clampZoom, dragPan, panBy, pinchZoom, stepZoom } from '../zoom';
+import { NO_ZOOM, clampZoom, dragPan, panBy, pinchZoom, stepZoom, toggleZoomAt, zoomToPoint } from '../zoom';
 
 describe('number keys', () => {
   it('commits single digits at once when no 2-digit number is possible', () => {
@@ -56,5 +56,22 @@ describe('zoom', () => {
 
   it('sanitises bad input', () => {
     expect(clampZoom({ zoom: Number.NaN, x: 0, y: 0 })).toEqual(NO_ZOOM);
+  });
+
+  it('zoomToPoint centres on the tapped point (−1 top-left … 1 bottom-right)', () => {
+    // 1000×500 view; tap dead centre → no pan.
+    expect(zoomToPoint(2, 500, 250, 1000, 500)).toEqual({ zoom: 2, x: 0, y: 0 });
+    // Tap the right edge → pan toward the right; top edge → pan up.
+    expect(zoomToPoint(2, 1000, 0, 1000, 500)).toEqual({ zoom: 2, x: 1, y: -1 });
+    expect(zoomToPoint(2, 0, 500, 1000, 500)).toEqual({ zoom: 2, x: -1, y: 1 });
+  });
+
+  it('zoomToPoint guards degenerate sizes', () => {
+    expect(zoomToPoint(2, 10, 10, 0, 500)).toBe(NO_ZOOM);
+  });
+
+  it('toggleZoomAt zooms in when fit, and resets when already zoomed', () => {
+    expect(toggleZoomAt(NO_ZOOM, 2, 1000, 250, 1000, 500)).toEqual({ zoom: 2, x: 1, y: 0 });
+    expect(toggleZoomAt({ zoom: 2, x: 0.5, y: 0 }, 2, 500, 250, 1000, 500)).toBe(NO_ZOOM);
   });
 });

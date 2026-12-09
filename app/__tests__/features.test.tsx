@@ -79,6 +79,20 @@ describe('quick switch', () => {
     await fireEvent.press(screen.getByTestId('qs-nvr1:4'));
     expect(r.getPathname()).toBe('/camera/nvr1:4');
   });
+
+  it('surfaces recently-active cameras first when the search is empty', async () => {
+    await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
+    await AsyncStorage.setItem(SETTINGS_KEY, wrap({ layout: 9 }));
+    const now = Date.now();
+    await AsyncStorage.setItem(MOTIONLOG_KEY, wrap([{ cameraId: 'nvr1:5', start: now - 60_000, end: now - 30_000 }]));
+    await boot();
+
+    await fireEvent.press(screen.getByLabelText('Find a camera'));
+    // The "Recently active" section appears and Cam 5 is the first (TV-preferred) row.
+    expect(screen.getByText('Recently active')).toBeTruthy();
+    expect(screen.getByText('All cameras')).toBeTruthy();
+    expect(screen.getByLabelText('Open Cam 5')).toBeTruthy();
+  });
 });
 
 describe('recent activity', () => {
@@ -90,7 +104,7 @@ describe('recent activity', () => {
     expect(screen.getByText('No motion yet')).toBeTruthy();
   });
 
-  it('lists logged motion events and opens the camera', async () => {
+  it('lists logged motion events and opens the recording of a finished event', async () => {
     await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
     const now = Date.now();
     await AsyncStorage.setItem(MOTIONLOG_KEY, wrap([{ cameraId: 'nvr1:2', start: now - 90_000, end: now - 30_000 }]));
@@ -98,8 +112,20 @@ describe('recent activity', () => {
     await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
     expect(screen.getByText('Cam 2')).toBeTruthy();
     expect(screen.getByText(/lasted/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Open Cam 2'));
-    expect(r.getPathname()).toBe('/camera/nvr1:2');
+    // A finished episode on a recorder jumps to its recording, seeked to the event time.
+    await fireEvent.press(screen.getByLabelText('Play Cam 2 recording'));
+    expect(r.getPathname()).toBe('/playback/nvr1:2');
+  });
+});
+
+describe('keyboard & remote help', () => {
+  it('opens from settings and lists the shortcut groups', async () => {
+    await renderRouter('./app', { initialUrl: '/shortcuts' });
+    await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
+    expect(screen.getByText('Live grid')).toBeTruthy();
+    expect(screen.getByText('Full-screen camera')).toBeTruthy();
+    expect(screen.getByText('Move a PTZ camera')).toBeTruthy();
+    expect(screen.getByText('Jump to camera by number')).toBeTruthy();
   });
 });
 

@@ -1,18 +1,20 @@
 import { router } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraTile } from '@/components/CameraTile';
 import { EmptyState } from '@/components/EmptyState';
 import { PinGate } from '@/components/PinGate';
 import { QuickSwitch } from '@/components/QuickSwitch';
-import { formatClock } from '@/core/format';
-import { groupCameraCount, visibleCameras } from '@/core/groups';
+import { formatAgoShort, formatClock } from '@/core/format';
+import { sortByActivity } from '@/core/arrange';
+import { favoriteCameras, groupCameraCount, visibleCameras } from '@/core/groups';
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
-import { recentMotionCount } from '@/core/motionLog';
+import { lastMotionByCamera, recentMotionCount } from '@/core/motionLog';
+import { cameraIdsWithActivity, eventsWithin } from '@/core/activityStats';
 import type { Camera, GridLayout } from '@/core/types';
 import { useAppActive, useNow, useScreenFocused } from '@/hooks/lifecycle';
 import { useCameras } from '@/hooks/useCameras';
@@ -46,17 +48,57 @@ function LiveScreen() {
   const scrollGrid = portrait && !isTV;
   const budget = useDecoderBudget();
 
-  // Active group filters which cameras the grid shows; everything else (quick switch, number
-  // keys, tile numbering) follows this filtered list so what you see is what you type.
-  const cameras = useMemo(
-    () => visibleCameras(allCameras, settings.groups, settings.activeGroup),
-    [allCameras, settings.groups, settings.activeGroup],
-  );
+  const liveMotion = useMotionStore((s) => s.motion);
+  const motion = settings.motionAware ? liveMotion : NO_MOTION;
+
+  // "Favourites only" is an ephemeral grid filter (not persisted); it sits alongside the group
+  // filter and the two are mutually exclusive.
+  const [favOnly, setFavOnly] = useState(false);
+
+  // Active group (or favourites) filters which cameras the grid shows; everything else (quick
+  // switch, number keys, tile numbering) follows this filtered list so what you see is what you
+  // type. With the activity sort on, cameras currently in motion are floated to the front.
+  // The favourites filter only applies while there are favourites; if the last one is unstarred
+  // (e.g. from the full-screen view) the grid falls back to "All" instead of showing nothing.
+  const favActive = favOnly && settings.favorites.length > 0;
+  const cameras = useMemo(() => {
+    const base = favActive
+      ? favoriteCameras(allCameras, settings.favorites)
+      : visibleCameras(allCameras, settings.groups, settings.activeGroup);
+    return settings.gridSort === 'activity' ? sortByActivity(base, motion) : base;
+  }, [allCameras, favActive, settings.favorites, settings.groups, settings.activeGroup, settings.gridSort, motion]);
 
   const [showSwitch, setShowSwitch] = useState(false);
   const motionLog = useMotionLogStore((s) => s.log);
   const nowTick = useNow(30000);
   const recentMotion = useMemo(() => recentMotionCount(motionLog, nowTick, RECENT_WINDOW_MS), [motionLog, nowTick]);
+  // Only cameras active in the last hour lead the switcher's "Recently active" section.
+  const recentCameraIds = useMemo(
+    () => cameraIdsWithActivity(eventsWithin(motionLog, nowTick, RECENT_WINDOW_MS)),
+    [motionLog, nowTick],
+  );
+  const lastSeenById = useMemo(() => lastMotionByCamera(motionLog), [motionLog]);
+  const lastSeenLabel = useCallback(
+    (id: string): string | undefined => {
+      if (!settings.motionAware) return undefined;
+      const seen = lastSeenById[id];
+      if (seen === undefined) return undefined;
+      return formatAgoShort(seen, nowTick) || undefined;
+    },
+    [settings.motionAware, lastSeenById, nowTick],
+  );
+
+  // Web/desktop: "?" opens the keyboard & remote help from the grid.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === '?') router.push('/shortcuts');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // Tiles beyond the hardware-decoder budget fall back to snapshots, so every layout is usable.
   const layouts = GRID_LAYOUTS;
@@ -74,8 +116,6 @@ function LiveScreen() {
   // Hardware decoders are scarce on TVs (often only 2): the tile you're on and cameras with
   // motion stream live video, the rest refresh as snapshots.
   const [recentFocus, setRecentFocus] = useState<string[]>([]);
-  const liveMotion = useMotionStore((s) => s.motion);
-  const motion = settings.motionAware ? liveMotion : NO_MOTION;
   const liveIds = useMemo(
     () => pickLiveIds(pageCams.map((c) => c.id), livePriority(recentFocus, motion), budget),
     [pageCams, recentFocus, motion, budget],
@@ -133,12 +173,21 @@ function LiveScreen() {
   const setActiveGroup = useCallback(
     (groupId: string | null) => {
       useUiStore.getState().setLastViewed(null);
+      setFavOnly(false);
       setPreferredIdx(0);
       focusIdx.current = -1;
       updateSettings({ activeGroup: groupId, page: 0 });
     },
     [updateSettings],
   );
+
+  const showFavourites = useCallback(() => {
+    useUiStore.getState().setLastViewed(null);
+    setFavOnly(true);
+    setPreferredIdx(0);
+    focusIdx.current = -1;
+    updateSettings({ activeGroup: null, page: 0 });
+  }, [updateSettings]);
 
   useRemote((evt) => {
     if (!screenFocused || showSwitch) return;
@@ -227,24 +276,35 @@ function LiveScreen() {
           focusIdx.current = -1;
         }}
       />
-      {settings.groups.length > 0 ? (
+      {settings.groups.length > 0 || settings.favorites.length > 0 ? (
         <View style={styles.groupBar}>
           <ChipRow>
             <Chip
               label="All"
               icon="grid"
-              selected={!groupFilterActive}
+              selected={!groupFilterActive && !favActive}
               onPress={() => setActiveGroup(null)}
               onFocus={() => (focusIdx.current = -1)}
               count={allCameras.length}
               accessibilityLabel="Show all cameras"
             />
+            {settings.favorites.length > 0 ? (
+              <Chip
+                label="Favourites"
+                icon="star"
+                selected={favActive}
+                count={favoriteCameras(allCameras, settings.favorites).length}
+                onPress={showFavourites}
+                onFocus={() => (focusIdx.current = -1)}
+                accessibilityLabel="Show favourite cameras"
+              />
+            ) : null}
             {settings.groups.map((g) => (
               <Chip
                 key={g.id}
                 label={g.name}
                 icon="folder-outline"
-                selected={settings.activeGroup === g.id}
+                selected={!favActive && settings.activeGroup === g.id}
                 count={groupCameraCount(g, allCameras)}
                 onPress={() => setActiveGroup(g.id)}
                 onFocus={() => (focusIdx.current = -1)}
@@ -302,6 +362,7 @@ function LiveScreen() {
                       onFix={fixCamera}
                       mode={liveIds.has(cam.id) ? 'live' : 'snapshot'}
                       motion={!!motion[cam.id]}
+                      lastSeenLabel={lastSeenLabel(cam.id)}
                       favorite={settings.favorites.includes(cam.id)}
                       fill={settings.gridFill}
                       snapshotIntervalMs={snapshotEvery}
@@ -325,6 +386,8 @@ function LiveScreen() {
           cameras={allCameras}
           motion={motion}
           favorites={settings.favorites}
+          recentIds={recentCameraIds}
+          lastSeenLabel={lastSeenLabel}
           onSelect={(cam) => {
             setShowSwitch(false);
             openCamera(cam);

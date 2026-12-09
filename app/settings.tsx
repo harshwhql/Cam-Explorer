@@ -95,6 +95,12 @@ function SettingsScreen() {
         onChange={(v) => update({ motionAware: v })}
       />
       <ToggleRow
+        label="Active cameras first"
+        description="Reorder the grid so cameras with motion move to the front (needs motion awareness)"
+        value={settings.gridSort === 'activity'}
+        onChange={(v) => update({ gridSort: v ? 'activity' : 'manual' })}
+      />
+      <ToggleRow
         label="Keep activity history"
         description="Remember recent motion (camera and time only) so you can review it. Stored on this device, never uploaded."
         value={settings.motionHistory}
@@ -192,6 +198,12 @@ function SettingsScreen() {
 
       <SectionTitle>Privacy & security</SectionTitle>
       <ListRow
+        title="Stored on this device"
+        subtitle="See exactly what's kept locally — nothing is uploaded"
+        icon="shield-lock-outline"
+        onPress={() => router.push('/data')}
+      />
+      <ListRow
         title="Viewing away from home"
         subtitle="Watch safely through a VPN — never open router ports"
         icon="earth"
@@ -206,6 +218,12 @@ function SettingsScreen() {
       </Card>
 
       <SectionTitle>About</SectionTitle>
+      <ListRow
+        title="Keyboard & remote"
+        subtitle="Every shortcut for a TV remote or a keyboard"
+        icon="keyboard-outline"
+        onPress={() => router.push('/shortcuts')}
+      />
       <Text style={styles.cardLine}>CamExplorer {Constants.expoConfig?.version ?? ''}</Text>
 
       <View style={styles.danger}>

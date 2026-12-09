@@ -24,6 +24,8 @@ interface MotionLogStore {
   /** Fold one motion-map transition into the log. */
   record(prev: MotionMap, next: MotionMap, now?: number): void;
   clearAll(): Promise<void>;
+  /** Forget one camera's episodes, keeping the rest. */
+  clearCamera(cameraId: string): void;
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,5 +61,12 @@ export const useMotionLogStore = create<MotionLogStore>((set, get) => ({
   async clearAll() {
     set({ log: [] });
     await AsyncStorage.removeItem(MOTIONLOG_KEY).catch(() => undefined);
+  },
+
+  clearCamera(cameraId) {
+    const next = get().log.filter((e) => e.cameraId !== cameraId);
+    if (next.length === get().log.length) return;
+    set({ log: next });
+    persistSoon(next);
   },
 }));

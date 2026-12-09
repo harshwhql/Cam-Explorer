@@ -4,6 +4,9 @@ export type GridLayout = 1 | 4 | 9 | 16;
 /** How video fills a tile: 'contain' letterboxes (whole frame), 'cover' crops to fill. */
 export type GridFill = 'contain' | 'cover';
 
+/** Grid ordering: the user's manual arrangement, or cameras with motion floated to the top. */
+export type GridSort = 'manual' | 'activity';
+
 /** A named, user-defined set of cameras used to filter the live grid. */
 export interface CameraGroup {
   id: string;
@@ -72,6 +75,8 @@ export interface Settings {
   fullscreenQuality: StreamQuality;
   /** How video fills each tile (letterbox vs crop-to-fill). */
   gridFill: GridFill;
+  /** Grid ordering: manual arrangement, or cameras with motion first. */
+  gridSort: GridSort;
   showLabels: boolean;
   /** 24-hour clock (false = 12-hour with AM/PM). */
   clock24h: boolean;
@@ -100,6 +105,17 @@ export interface Settings {
   groups: CameraGroup[];
   /** Group currently filtering the grid (id), or null for all cameras. */
   activeGroup: string | null;
+  /**
+   * Saved PTZ preset positions, keyed by camera id. The recorder stores the actual position
+   * (by slot number); only the user's friendly label is kept here, on-device.
+   */
+  ptzPresets: Record<string, PtzPreset[]>;
+}
+
+/** A saved pan/tilt/zoom position. `slot` is the recorder preset number (1–255). */
+export interface PtzPreset {
+  slot: number;
+  name: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -108,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gridQuality: 'sub',
   fullscreenQuality: 'main',
   gridFill: 'contain',
+  gridSort: 'manual',
   showLabels: true,
   clock24h: true,
   showSeconds: false,
@@ -124,4 +141,5 @@ export const DEFAULT_SETTINGS: Settings = {
   favorites: [],
   groups: [],
   activeGroup: null,
+  ptzPresets: {},
 };

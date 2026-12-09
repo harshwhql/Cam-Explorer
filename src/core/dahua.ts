@@ -61,6 +61,10 @@ function assertChannel(channel: number): void {
   if (!Number.isInteger(channel) || channel < 1 || channel > 256) throw new DahuaError('http', 'Invalid channel');
 }
 
+function assertPreset(preset: number): void {
+  if (!Number.isInteger(preset) || preset < 1 || preset > 255) throw new DahuaError('http', 'Invalid preset');
+}
+
 /** Event codes that mean "something is moving on this channel". */
 export const MOTION_CODES = ['VideoMotion', 'SmartMotionHuman', 'SmartMotionVehicle'] as const;
 
@@ -207,8 +211,22 @@ export class DahuaClient {
   /** Move to a saved preset position (1–255). */
   async ptzPreset(channel: number, preset: number): Promise<void> {
     assertChannel(channel);
-    if (!Number.isInteger(preset) || preset < 1 || preset > 255) throw new DahuaError('http', 'Invalid preset');
+    assertPreset(preset);
     await this.get(`/cgi-bin/ptz.cgi?action=start&channel=${channel}&code=GotoPreset&arg1=0&arg2=${preset}&arg3=0`);
+  }
+
+  /** Save the camera's current position into a preset slot (1–255). */
+  async ptzSetPreset(channel: number, preset: number): Promise<void> {
+    assertChannel(channel);
+    assertPreset(preset);
+    await this.get(`/cgi-bin/ptz.cgi?action=start&channel=${channel}&code=SetPreset&arg1=0&arg2=${preset}&arg3=0`);
+  }
+
+  /** Erase a preset slot on the recorder (1–255). */
+  async ptzClearPreset(channel: number, preset: number): Promise<void> {
+    assertChannel(channel);
+    assertPreset(preset);
+    await this.get(`/cgi-bin/ptz.cgi?action=start&channel=${channel}&code=ClearPreset&arg1=0&arg2=${preset}&arg3=0`);
   }
 
   /**

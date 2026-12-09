@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { MotionMap } from '@/core/motion';
-import { rankCameras, type CameraRef } from '@/core/search';
+import { rankCameras, suggestedOrder, type CameraRef } from '@/core/search';
 import type { Camera } from '@/core/types';
 import { Focusable } from '@/ui/Focusable';
 import { Icon, Overlay, SearchField } from '@/ui/controls';
@@ -16,18 +16,28 @@ export function QuickSwitch({
   cameras,
   motion,
   favorites,
+  recentIds = [],
+  lastSeenLabel,
   onSelect,
   onClose,
 }: {
   cameras: Camera[];
   motion: MotionMap;
   favorites: string[];
+  /** Camera ids with recent motion, most-recent first — shown first when the search is empty. */
+  recentIds?: string[];
+  /** Short "last motion" age for a camera (e.g. "3m"), or undefined when there's none to show. */
+  lastSeenLabel?: (cameraId: string) => string | undefined;
   onSelect: (camera: Camera) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
   const refs = useMemo<CameraRef[]>(() => cameras.map((camera, i) => ({ camera, number: i + 1 })), [cameras]);
-  const results = useMemo(() => rankCameras(refs, query), [refs, query]);
+  const searching = query.trim().length > 0;
+  const suggested = useMemo(() => suggestedOrder(refs, recentIds, favorites), [refs, recentIds, favorites]);
+  const results = useMemo(() => (searching ? rankCameras(refs, query) : suggested.order), [refs, query, searching, suggested]);
+  // Index of the first row that is not a "recently active" suggestion (for the divider label).
+  const recentCount = searching ? 0 : suggested.recentCount;
 
   // Back (Android/TV) and Escape (web) close the overlay.
   useEffect(() => {
@@ -71,17 +81,21 @@ export function QuickSwitch({
         {results.length === 0 ? (
           <Text style={styles.empty}>No cameras match “{query.trim()}”.</Text>
         ) : (
-          results.map((r, i) => (
-            <Focusable
-              key={r.camera.id}
-              testID={`qs-${r.camera.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${r.camera.name}`}
-              onPress={() => onSelect(r.camera)}
-              hasTVPreferredFocus={i === 0}
-              lift={1}
-              style={(focused) => [styles.row, focused && styles.rowFocused]}
-            >
+          results.map((r, i) => {
+            const ageLabel = lastSeenLabel?.(r.camera.id);
+            return (
+            <View key={r.camera.id}>
+              {recentCount > 0 && i === 0 ? <Text style={styles.section}>Recently active</Text> : null}
+              {recentCount > 0 && i === recentCount ? <Text style={styles.section}>All cameras</Text> : null}
+              <Focusable
+                testID={`qs-${r.camera.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${r.camera.name}`}
+                onPress={() => onSelect(r.camera)}
+                hasTVPreferredFocus={i === 0}
+                lift={1}
+                style={(focused) => [styles.row, focused && styles.rowFocused]}
+              >
               {(focused) => (
                 <>
                   <Text style={[styles.num, focused && styles.numFocused]}>{r.number}</Text>
@@ -96,12 +110,21 @@ export function QuickSwitch({
                   {favorites.includes(r.camera.id) ? (
                     <Icon name="star" size={15} color={focused ? colors.bg : colors.warn} />
                   ) : null}
-                  {motion[r.camera.id] ? <View style={styles.motionDot} /> : null}
+                  {motion[r.camera.id] ? (
+                    <View style={styles.motionDot} />
+                  ) : ageLabel ? (
+                    <View style={styles.agePill}>
+                      <Icon name="motion-sensor" size={11} color={focused ? colors.bg : colors.textDim} />
+                      <Text style={[styles.ageText, focused && styles.textFocused]}>{ageLabel}</Text>
+                    </View>
+                  ) : null}
                   <Icon name="chevron-right" size={20} color={focused ? colors.bg : colors.textFaint} />
                 </>
               )}
-            </Focusable>
-          ))
+              </Focusable>
+            </View>
+            );
+          })
         )}
       </ScrollView>
     </Overlay>
@@ -119,6 +142,16 @@ const styles = StyleSheet.create({
   list: { maxHeight: 360 },
   listContent: { gap: space.sm, paddingVertical: 2 },
   empty: { color: colors.textDim, fontSize: type.body, padding: space.md },
+  section: {
+    color: colors.textFaint,
+    fontSize: type.caption,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    paddingHorizontal: space.xs,
+    paddingTop: space.xs,
+    paddingBottom: space.xs,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -145,4 +178,6 @@ const styles = StyleSheet.create({
   textFocused: { color: colors.bg },
   subFocused: { color: '#3A4554' },
   motionDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warn },
+  agePill: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  ageText: { color: colors.textDim, fontSize: type.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

@@ -52,6 +52,13 @@ export function visibleCameras(
   return cameras.filter((c) => ids.has(c.id));
 }
 
+/** Cameras marked as favourites, preserving the incoming (arranged) order. */
+export function favoriteCameras(cameras: Camera[], favorites: readonly string[]): Camera[] {
+  if (favorites.length === 0) return [];
+  const favs = new Set(favorites);
+  return cameras.filter((c) => favs.has(c.id));
+}
+
 /** How many of a group's cameras still exist among the given cameras. */
 export function groupCameraCount(group: CameraGroup, cameras: Camera[]): number {
   const present = new Set(cameras.map((c) => c.id));
@@ -78,6 +85,25 @@ export function toggleCameraInGroup(groups: CameraGroup[], groupId: string, came
     const has = g.cameraIds.includes(cameraId);
     return { ...g, cameraIds: has ? g.cameraIds.filter((x) => x !== cameraId) : [...g.cameraIds, cameraId] };
   });
+}
+
+/** Move a group one step earlier (-1) or later (1) in the list. Out-of-range moves are a no-op. */
+export function moveGroup(groups: CameraGroup[], id: string, dir: -1 | 1): CameraGroup[] {
+  const i = groups.findIndex((g) => g.id === id);
+  if (i < 0) return groups;
+  const j = i + dir;
+  if (j < 0 || j >= groups.length) return groups;
+  const out = [...groups];
+  [out[i], out[j]] = [out[j]!, out[i]!];
+  return out;
+}
+
+/** True when a group can move in the given direction (i.e. it is not already at that end). */
+export function canMoveGroup(groups: readonly CameraGroup[], id: string, dir: -1 | 1): boolean {
+  const i = groups.findIndex((g) => g.id === id);
+  if (i < 0) return false;
+  const j = i + dir;
+  return j >= 0 && j < groups.length;
 }
 
 /**

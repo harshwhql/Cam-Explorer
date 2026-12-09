@@ -1,4 +1,4 @@
-import { formatClock, formatDuration, formatRelative } from '../format';
+import { formatAgoShort, formatClock, formatDuration, formatRelative } from '../format';
 
 // A fixed local time: 2024-06-15 14:05:09 local.
 const at = (h: number, m: number, s = 0, day = 15) => new Date(2024, 5, day, h, m, s).getTime();
@@ -52,5 +52,20 @@ describe('formatDuration', () => {
     expect(formatDuration(120_000)).toBe('2m');
     expect(formatDuration(3_780_000)).toBe('1h 3m');
     expect(formatDuration(3_600_000)).toBe('1h');
+  });
+});
+
+describe('formatAgoShort', () => {
+  const now = 10_000_000_000;
+  it('gives compact ages', () => {
+    expect(formatAgoShort(now - 10_000, now)).toBe('now'); // < 45s
+    expect(formatAgoShort(now - 3 * 60_000, now)).toBe('3m');
+    expect(formatAgoShort(now - 59 * 60_000, now)).toBe('59m');
+    expect(formatAgoShort(now - 2 * 3_600_000, now)).toBe('2h');
+  });
+  it('returns empty for the future or older than the cap', () => {
+    expect(formatAgoShort(now + 5000, now)).toBe('');
+    expect(formatAgoShort(now - 25 * 3_600_000, now)).toBe('');
+    expect(formatAgoShort(now - 2 * 3_600_000, now, 60 * 60_000)).toBe(''); // older than 1 h cap
   });
 });

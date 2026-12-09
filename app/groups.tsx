@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { addGroup, clampActiveGroup, groupById, MAX_GROUPS, removeGroup, renameGroup, toggleCameraInGroup } from '@/core/groups';
+import { addGroup, canMoveGroup, clampActiveGroup, groupById, MAX_GROUPS, moveGroup, removeGroup, renameGroup, toggleCameraInGroup } from '@/core/groups';
+import { filterCameras } from '@/core/search';
 import { useCameras } from '@/hooks/useCameras';
 import { useAppStore } from '@/storage/store';
 import { PinGate } from '@/components/PinGate';
 import { Focusable } from '@/ui/Focusable';
-import { Button, Chip, ChipRow, Icon, SectionTitle, TextField } from '@/ui/controls';
+import { Button, Chip, ChipRow, Icon, SearchField, SectionTitle, TextField } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
 import { colors, radius, space, type } from '@/ui/theme';
 
@@ -17,7 +18,12 @@ function GroupsScreen() {
   const update = useAppStore((s) => s.updateSettings);
 
   const [selectedId, setSelectedId] = useState<string | null>(groups[0]?.id ?? null);
+  const [query, setQuery] = useState('');
   const selected = groupById(groups, selectedId) ?? groups[0];
+
+  // A search box earns its place only once the list is long enough to scroll past.
+  const showSearch = cameras.length > 8;
+  const shown = useMemo(() => filterCameras(cameras, showSearch ? query : ''), [cameras, query, showSearch]);
 
   const commit = (next: typeof groups) => update({ groups: next, activeGroup: clampActiveGroup(next, activeGroup) });
 
@@ -75,6 +81,26 @@ function GroupsScreen() {
               maxLength={32}
               style={styles.nameField}
             />
+            {groups.length > 1 ? (
+              <>
+                <Button
+                  icon="chevron-up"
+                  compact
+                  variant="ghost"
+                  disabled={!canMoveGroup(groups, selected.id, -1)}
+                  onPress={() => commit(moveGroup(groups, selected.id, -1))}
+                  accessibilityLabel={`Move ${selected.name} earlier`}
+                />
+                <Button
+                  icon="chevron-down"
+                  compact
+                  variant="ghost"
+                  disabled={!canMoveGroup(groups, selected.id, 1)}
+                  onPress={() => commit(moveGroup(groups, selected.id, 1))}
+                  accessibilityLabel={`Move ${selected.name} later`}
+                />
+              </>
+            ) : null}
             <Button
               icon="trash-can-outline"
               label="Delete"
@@ -86,7 +112,19 @@ function GroupsScreen() {
           <SectionTitle>
             Cameras · {memberIds.size} selected
           </SectionTitle>
-          {cameras.map((cam) => {
+          {showSearch ? (
+            <SearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Find a camera or recorder"
+              accessibilityLabel="Find a camera"
+              style={styles.search}
+            />
+          ) : null}
+          {shown.length === 0 ? (
+            <Text style={styles.hint}>No camera matches “{query}”.</Text>
+          ) : null}
+          {shown.map((cam) => {
             const inGroup = memberIds.has(cam.id);
             return (
               <Focusable
@@ -132,6 +170,7 @@ function GroupsScreen() {
 
 const styles = StyleSheet.create({
   hint: { color: colors.textDim, fontSize: type.body, lineHeight: 21 },
+  search: { marginBottom: space.sm },
   emptyWrap: { marginTop: space.sm },
   editRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, marginTop: space.sm },
   nameField: { flex: 1 },
