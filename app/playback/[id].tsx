@@ -41,16 +41,21 @@ interface DayData {
 
 export default function PlaybackScreen() {
   useKeepAwake();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, t } = useLocalSearchParams<{ id: string; t?: string }>();
   const { cameras, byDevice } = useCameras();
   const cam = cameras.find((c) => c.id === id);
   const device = cam ? byDevice.get(cam.deviceId) : undefined;
   const nvr = device?.kind === 'dahua' ? device : undefined;
   const appActive = useAppActive();
 
-  const [day, setDay] = useState(() => startOfDay(Date.now()));
+  // Optional deep link: open on the day of `t` (ms) and start playback there once (e.g. from a
+  // motion-history row — "show me what happened").
+  const seekTo = t ? Number(t) : NaN;
+  const hasSeek = Number.isFinite(seekTo);
+
+  const [day, setDay] = useState(() => startOfDay(hasSeek ? seekTo : Date.now()));
   const [data, setData] = useState<DayData | null>(null);
-  const [cursor, setCursor] = useState(() => Date.now() - 5 * MINUTE);
+  const [cursor, setCursor] = useState(() => (hasSeek ? seekTo : Date.now() - 5 * MINUTE));
   const [play, setPlay] = useState<{ from: number; at: number; key: number } | null>(null);
   const [status, setStatus] = useState<PlayerStatusEvent | null>(null);
   const [timelineFocused, setTimelineFocused] = useState(false);
@@ -111,6 +116,21 @@ export default function PlaybackScreen() {
     setCursor(position);
     setPlay(null);
   };
+
+  // Keep the latest startAt available to the deep-link effect without writing a ref during render.
+  const startAtRef = useRef(startAt);
+  useEffect(() => {
+    startAtRef.current = startAt;
+  });
+
+  // When deep-linked to a time, start playback once the matching day's recordings have loaded.
+  const seekDone = useRef(false);
+  useEffect(() => {
+    if (!hasSeek || seekDone.current) return;
+    if (data?.day !== startOfDay(seekTo)) return;
+    seekDone.current = true;
+    startAtRef.current(seekTo);
+  }, [data, hasSeek, seekTo]);
 
   /** Move the cursor; if playing, pause now and resume shortly after the last nudge. */
   const nudge = (deltaMs: number) => {

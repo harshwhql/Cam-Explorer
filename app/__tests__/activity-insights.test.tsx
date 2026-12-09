@@ -54,18 +54,19 @@ describe('activity insights', () => {
     );
     await bootActivity();
 
-    // Both cameras appear as rows initially (Cam 2 has two episodes).
-    expect(screen.getAllByLabelText('Open Cam 2')).toHaveLength(2);
-    expect(screen.getByLabelText('Open Cam 4')).toBeTruthy();
+    // Both cameras appear as rows initially (Cam 2 has two episodes). Finished episodes on a
+    // recorder open their recording, so the row reads "Play … recording".
+    expect(screen.getAllByLabelText('Play Cam 2 recording')).toHaveLength(2);
+    expect(screen.getByLabelText('Play Cam 4 recording')).toBeTruthy();
 
     // Filter to Cam 4 via its chip (role button) — Cam 2 rows disappear.
     await fireEvent.press(screen.getByRole('button', { name: 'Cam 4' }));
-    await waitFor(() => expect(screen.queryAllByLabelText('Open Cam 2')).toHaveLength(0));
-    expect(screen.getByLabelText('Open Cam 4')).toBeTruthy();
+    await waitFor(() => expect(screen.queryAllByLabelText('Play Cam 2 recording')).toHaveLength(0));
+    expect(screen.getByLabelText('Play Cam 4 recording')).toBeTruthy();
 
     // Back to All.
     await fireEvent.press(screen.getByRole('button', { name: 'All' }));
-    await waitFor(() => expect(screen.getAllByLabelText('Open Cam 2')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByLabelText('Play Cam 2 recording')).toHaveLength(2));
   });
 
   it('narrows the list to the chosen time window', async () => {
@@ -81,13 +82,29 @@ describe('activity insights', () => {
     await bootActivity();
 
     // 24 h (default) shows both cameras.
-    expect(screen.getByLabelText('Open Cam 2')).toBeTruthy();
-    expect(screen.getByLabelText('Open Cam 4')).toBeTruthy();
+    expect(screen.getByLabelText('Play Cam 2 recording')).toBeTruthy();
+    expect(screen.getByLabelText('Play Cam 4 recording')).toBeTruthy();
 
     // Switch to the last hour → the 3 h-old Cam 2 episode drops out.
     await fireEvent.press(screen.getByLabelText('Show the last 1 h'));
-    await waitFor(() => expect(screen.queryByLabelText('Open Cam 2')).toBeNull());
-    expect(screen.getByLabelText('Open Cam 4')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByLabelText('Play Cam 2 recording')).toBeNull());
+    expect(screen.getByLabelText('Play Cam 4 recording')).toBeTruthy();
+  });
+
+  it('offers the recording for finished events but the live view for active ones', async () => {
+    await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
+    const now = Date.now();
+    await AsyncStorage.setItem(
+      MOTIONLOG_KEY,
+      wrap([
+        { cameraId: 'nvr1:2', start: now - 60_000, end: null }, // active → live
+        { cameraId: 'nvr1:4', start: now - 10 * 60_000, end: now - 9 * 60_000 }, // finished → recording
+      ]),
+    );
+    await bootActivity();
+
+    expect(screen.getByLabelText('Open Cam 2')).toBeTruthy(); // active → live view
+    expect(screen.getByLabelText('Play Cam 4 recording')).toBeTruthy(); // finished → playback
   });
 
   it('opens a shareable report listing the busiest camera', async () => {

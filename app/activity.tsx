@@ -28,7 +28,7 @@ import { colors, isTV, radius, space, type } from '@/ui/theme';
 export default function ActivityScreen() {
   const log = useMotionLogStore((s) => s.log);
   const clearAll = useMotionLogStore((s) => s.clearAll);
-  const { cameras } = useCameras();
+  const { cameras, byDevice } = useCameras();
   const hour24 = useAppStore((s) => s.settings.clock24h);
   const seconds = useAppStore((s) => s.settings.showSeconds);
   const clock = useMemo(() => ({ hour24, seconds }), [hour24, seconds]);
@@ -146,9 +146,13 @@ export default function ActivityScreen() {
           {events.length === 0 ? (
             <Text style={styles.noneHere}>No motion in the last {windowText}.</Text>
           ) : (
-            events.map((e, i) => (
-              <ActivityRow key={e.id} event={e} camera={byId.get(e.cameraId)} now={now} clock={clock} first={i === 0} />
-            ))
+            events.map((e, i) => {
+              const camera = byId.get(e.cameraId);
+              const canPlayback = camera ? byDevice.get(camera.deviceId)?.kind === 'dahua' : false;
+              return (
+                <ActivityRow key={e.id} event={e} camera={camera} canPlayback={canPlayback} now={now} clock={clock} first={i === 0} />
+              );
+            })
           )}
         </>
       )}
@@ -195,24 +199,34 @@ function Stat({ value, label, tone, small }: { value: string; label: string; ton
 function ActivityRow({
   event,
   camera,
+  canPlayback,
   now,
   clock,
   first,
 }: {
   event: MotionEvent;
   camera: Camera | undefined;
+  canPlayback: boolean;
   now: number;
   clock: { hour24: boolean; seconds: boolean };
   first: boolean;
 }) {
   const active = event.end === null;
   const duration = active ? now - event.start : event.end! - event.start;
-  const open = camera ? () => router.push({ pathname: '/camera/[id]', params: { id: camera.id } }) : undefined;
+  // A finished episode on a recorder jumps straight to its recording ("show me what happened");
+  // a live episode, or an RTSP camera with no recordings, opens the live view instead.
+  const toRecording = !active && canPlayback;
+  const open = camera
+    ? () =>
+        toRecording
+          ? router.push({ pathname: '/playback/[id]', params: { id: camera.id, t: String(event.start) } })
+          : router.push({ pathname: '/camera/[id]', params: { id: camera.id } })
+    : undefined;
 
   return (
     <Focusable
       accessibilityRole="button"
-      accessibilityLabel={camera ? `Open ${camera.name}` : 'Camera removed'}
+      accessibilityLabel={camera ? (toRecording ? `Play ${camera.name} recording` : `Open ${camera.name}`) : 'Camera removed'}
       onPress={open}
       disabled={!camera}
       lift={1.02}
@@ -229,6 +243,7 @@ function ActivityRow({
             <Text numberOfLines={1} style={[styles.sub, focused && styles.subFocused]}>
               {camera?.deviceName ? `${camera.deviceName} · ` : ''}
               {active ? 'active now' : `lasted ${formatDuration(duration)}`}
+              {toRecording ? ' · tap to watch' : ''}
             </Text>
           </View>
           {active ? (
@@ -239,7 +254,9 @@ function ActivityRow({
           ) : (
             <Text style={[styles.time, focused && styles.subFocused]}>{formatRelative(event.start, now, clock)}</Text>
           )}
-          {camera ? <Icon name="chevron-right" size={20} color={focused ? colors.bg : colors.textFaint} /> : null}
+          {camera ? (
+            <Icon name={toRecording ? 'play-circle-outline' : 'chevron-right'} size={20} color={focused ? colors.bg : colors.textFaint} />
+          ) : null}
         </>
       )}
     </Focusable>

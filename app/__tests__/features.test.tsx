@@ -104,7 +104,7 @@ describe('recent activity', () => {
     expect(screen.getByText('No motion yet')).toBeTruthy();
   });
 
-  it('lists logged motion events and opens the camera', async () => {
+  it('lists logged motion events and opens the recording of a finished event', async () => {
     await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
     const now = Date.now();
     await AsyncStorage.setItem(MOTIONLOG_KEY, wrap([{ cameraId: 'nvr1:2', start: now - 90_000, end: now - 30_000 }]));
@@ -112,8 +112,9 @@ describe('recent activity', () => {
     await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
     expect(screen.getByText('Cam 2')).toBeTruthy();
     expect(screen.getByText(/lasted/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Open Cam 2'));
-    expect(r.getPathname()).toBe('/camera/nvr1:2');
+    // A finished episode on a recorder jumps to its recording, seeked to the event time.
+    await fireEvent.press(screen.getByLabelText('Play Cam 2 recording'));
+    expect(r.getPathname()).toBe('/playback/nvr1:2');
   });
 });
 
