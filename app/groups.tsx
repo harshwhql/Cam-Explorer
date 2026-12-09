@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { addGroup, clampActiveGroup, groupById, MAX_GROUPS, removeGroup, renameGroup, toggleCameraInGroup } from '@/core/groups';
+import { addGroup, canMoveGroup, clampActiveGroup, groupById, MAX_GROUPS, moveGroup, removeGroup, renameGroup, toggleCameraInGroup } from '@/core/groups';
 import { filterCameras } from '@/core/search';
 import { useCameras } from '@/hooks/useCameras';
 import { useAppStore } from '@/storage/store';
@@ -81,6 +81,26 @@ function GroupsScreen() {
               maxLength={32}
               style={styles.nameField}
             />
+            {groups.length > 1 ? (
+              <>
+                <Button
+                  icon="chevron-up"
+                  compact
+                  variant="ghost"
+                  disabled={!canMoveGroup(groups, selected.id, -1)}
+                  onPress={() => commit(moveGroup(groups, selected.id, -1))}
+                  accessibilityLabel={`Move ${selected.name} earlier`}
+                />
+                <Button
+                  icon="chevron-down"
+                  compact
+                  variant="ghost"
+                  disabled={!canMoveGroup(groups, selected.id, 1)}
+                  onPress={() => commit(moveGroup(groups, selected.id, 1))}
+                  accessibilityLabel={`Move ${selected.name} later`}
+                />
+              </>
+            ) : null}
             <Button
               icon="trash-can-outline"
               label="Delete"

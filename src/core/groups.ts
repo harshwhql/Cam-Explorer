@@ -87,6 +87,25 @@ export function toggleCameraInGroup(groups: CameraGroup[], groupId: string, came
   });
 }
 
+/** Move a group one step earlier (-1) or later (1) in the list. Out-of-range moves are a no-op. */
+export function moveGroup(groups: CameraGroup[], id: string, dir: -1 | 1): CameraGroup[] {
+  const i = groups.findIndex((g) => g.id === id);
+  if (i < 0) return groups;
+  const j = i + dir;
+  if (j < 0 || j >= groups.length) return groups;
+  const out = [...groups];
+  [out[i], out[j]] = [out[j]!, out[i]!];
+  return out;
+}
+
+/** True when a group can move in the given direction (i.e. it is not already at that end). */
+export function canMoveGroup(groups: readonly CameraGroup[], id: string, dir: -1 | 1): boolean {
+  const i = groups.findIndex((g) => g.id === id);
+  if (i < 0) return false;
+  const j = i + dir;
+  return j >= 0 && j < groups.length;
+}
+
 /**
  * The active group after a change to the group list: keep it if it still exists, otherwise
  * fall back to "all cameras" (null).

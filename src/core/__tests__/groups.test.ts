@@ -1,10 +1,12 @@
 import {
   addGroup,
+  canMoveGroup,
   clampActiveGroup,
   favoriteCameras,
   GROUP_ID_RE,
   groupCameraCount,
   MAX_GROUP_NAME,
+  moveGroup,
   removeGroup,
   renameGroup,
   sanitizeGroups,
@@ -102,6 +104,32 @@ describe('group mutations', () => {
   it('counts only cameras that still exist', () => {
     const g: CameraGroup = { id: 'g1', name: 'x', cameraIds: ['d1:1', 'd1:2', 'd9:9'] };
     expect(groupCameraCount(g, cameras)).toBe(2);
+  });
+});
+
+describe('moveGroup / canMoveGroup', () => {
+  const groups: CameraGroup[] = [
+    { id: 'a', name: 'A', cameraIds: [] },
+    { id: 'b', name: 'B', cameraIds: [] },
+    { id: 'c', name: 'C', cameraIds: [] },
+  ];
+
+  it('moves a group up and down, swapping neighbours', () => {
+    expect(moveGroup(groups, 'b', -1).map((g) => g.id)).toEqual(['b', 'a', 'c']);
+    expect(moveGroup(groups, 'b', 1).map((g) => g.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('is a no-op (same reference) at the ends or for a missing id', () => {
+    expect(moveGroup(groups, 'a', -1)).toBe(groups);
+    expect(moveGroup(groups, 'c', 1)).toBe(groups);
+    expect(moveGroup(groups, 'gone', 1)).toBe(groups);
+  });
+
+  it('canMoveGroup reflects the group position', () => {
+    expect(canMoveGroup(groups, 'a', -1)).toBe(false);
+    expect(canMoveGroup(groups, 'a', 1)).toBe(true);
+    expect(canMoveGroup(groups, 'c', 1)).toBe(false);
+    expect(canMoveGroup(groups, 'gone', 1)).toBe(false);
   });
 });
 
