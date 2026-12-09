@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraTile } from '@/components/CameraTile';
@@ -74,6 +74,18 @@ function LiveScreen() {
     },
     [settings.motionAware, lastSeenById, nowTick],
   );
+
+  // Web/desktop: "?" opens the keyboard & remote help from the grid.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === '?') router.push('/shortcuts');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // Tiles beyond the hardware-decoder budget fall back to snapshots, so every layout is usable.
   const layouts = GRID_LAYOUTS;

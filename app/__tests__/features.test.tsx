@@ -117,6 +117,17 @@ describe('recent activity', () => {
   });
 });
 
+describe('keyboard & remote help', () => {
+  it('opens from settings and lists the shortcut groups', async () => {
+    await renderRouter('./app', { initialUrl: '/shortcuts' });
+    await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
+    expect(screen.getByText('Live grid')).toBeTruthy();
+    expect(screen.getByText('Full-screen camera')).toBeTruthy();
+    expect(screen.getByText('Move a PTZ camera')).toBeTruthy();
+    expect(screen.getByText('Jump to camera by number')).toBeTruthy();
+  });
+});
+
 describe('groups screen', () => {
   it('toggles a camera into the selected group', async () => {
     await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));

@@ -212,6 +212,12 @@ function SettingsScreen() {
       </Card>
 
       <SectionTitle>About</SectionTitle>
+      <ListRow
+        title="Keyboard & remote"
+        subtitle="Every shortcut for a TV remote or a keyboard"
+        icon="keyboard-outline"
+        onPress={() => router.push('/shortcuts')}
+      />
       <Text style={styles.cardLine}>CamExplorer {Constants.expoConfig?.version ?? ''}</Text>
 
       <View style={styles.danger}>

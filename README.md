@@ -36,6 +36,8 @@ Works with **CP Plus / Dahua** recorders and any **RTSP** or **ONVIF** camera on
 - **Active cameras first** (optional): reorder the live grid so cameras with motion float to the front
 - Favourites, custom camera order, digital zoom, number-key camera jump, picture-in-picture
 - Display options: letterbox or fill-and-crop tiles, 12/24-hour clock with optional seconds
+- **Keyboard & remote help**: a built-in reference for every control (TV remote and keyboard), from
+  Settings or by pressing `?` on web/desktop
 - Optional PIN lock for settings or the whole app, with brute-force protection
 - Recording playback (CP Plus / Dahua): 24 h timeline with motion markers, jump between events
 - Pan/tilt/zoom control for PTZ cameras (hold to move, with remote or touch), plus **presets**:
