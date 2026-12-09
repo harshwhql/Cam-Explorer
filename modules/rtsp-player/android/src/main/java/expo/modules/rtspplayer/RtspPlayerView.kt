@@ -229,10 +229,9 @@ class RtspPlayerView(context: Context, appContext: AppContext) : ExpoView(contex
     override fun onVideoSizeChanged(videoSize: VideoSize) {
       if (videoSize.width <= 0 || videoSize.height <= 0) return
       val par = videoSize.pixelWidthHeightRatio
-      // CCTV encoders often signal bogus SARs (e.g. 1:2 on a 1080p stream). Only honour sane ones.
-      val usablePar = if (par in 0.8f..1.5f) par else 1f
-      Log.i(TAG, "$label videoSize ${videoSize.width}x${videoSize.height} par=$par (using $usablePar)")
-      frame.aspect = videoSize.width * usablePar / videoSize.height
+      val aspect = DisplayAspect.of(videoSize.width, videoSize.height, par)
+      Log.i(TAG, "$label videoSize ${videoSize.width}x${videoSize.height} par=$par (display aspect $aspect)")
+      frame.aspect = aspect
       frame.requestLayout()
       onVideoSize(mapOf("width" to videoSize.width, "height" to videoSize.height))
     }
