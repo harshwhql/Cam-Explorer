@@ -41,6 +41,16 @@ function score(ref: CameraRef, q: string): number {
 }
 
 /**
+ * Plain substring filter on camera or recorder name, keeping the given order. Empty query returns
+ * the list unchanged. For long checkbox lists (e.g. the group editor) where ranking isn't wanted.
+ */
+export function filterCameras(cameras: Camera[], query: string): Camera[] {
+  const q = norm(query);
+  if (!q) return cameras;
+  return cameras.filter((c) => norm(c.name).includes(q) || norm(c.deviceName).includes(q));
+}
+
+/**
  * Filter + rank cameras for a query. Empty query returns the list unchanged (grid order).
  * Results are sorted by score (desc), ties broken by grid number (asc) for a stable list.
  */

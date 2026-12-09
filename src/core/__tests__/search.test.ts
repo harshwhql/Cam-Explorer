@@ -1,4 +1,4 @@
-import { rankCameras, suggestedOrder, type CameraRef } from '../search';
+import { filterCameras, rankCameras, suggestedOrder, type CameraRef } from '../search';
 import type { Camera } from '../types';
 
 const cam = (id: string, name: string, deviceName = 'Home NVR'): Camera => {
@@ -12,6 +12,29 @@ const refs: CameraRef[] = [
   { number: 3, camera: cam('d1:3', 'Driveway') },
   { number: 12, camera: cam('d1:12', 'Garage Side') },
 ];
+
+describe('filterCameras', () => {
+  const cams = refs.map((r) => r.camera);
+
+  it('returns the list unchanged for an empty query, preserving order', () => {
+    expect(filterCameras(cams, '')).toEqual(cams);
+    expect(filterCameras(cams, '  ')).toEqual(cams);
+  });
+
+  it('keeps cameras matching name or recorder, in original order', () => {
+    const out = filterCameras(cams, 'gar');
+    // "Back Garden" (name), "Garage NVR" device, and "Garage Side" (name) — order preserved.
+    expect(out.map((c) => c.name)).toEqual(['Back Garden', 'Garage Side']);
+  });
+
+  it('matches the recorder name too', () => {
+    expect(filterCameras(cams, 'garage nvr').map((c) => c.name)).toEqual(['Back Garden']);
+  });
+
+  it('is empty when nothing matches', () => {
+    expect(filterCameras(cams, 'zzz')).toEqual([]);
+  });
+});
 
 describe('rankCameras', () => {
   it('returns the list unchanged for an empty query', () => {
