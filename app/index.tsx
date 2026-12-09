@@ -10,7 +10,7 @@ import { PinGate } from '@/components/PinGate';
 import { QuickSwitch } from '@/components/QuickSwitch';
 import { formatAgoShort, formatClock } from '@/core/format';
 import { sortByActivity } from '@/core/arrange';
-import { groupCameraCount, visibleCameras } from '@/core/groups';
+import { favoriteCameras, groupCameraCount, visibleCameras } from '@/core/groups';
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
 import { lastMotionByCamera, recentMotionCount } from '@/core/motionLog';
@@ -51,13 +51,19 @@ function LiveScreen() {
   const liveMotion = useMotionStore((s) => s.motion);
   const motion = settings.motionAware ? liveMotion : NO_MOTION;
 
-  // Active group filters which cameras the grid shows; everything else (quick switch, number
-  // keys, tile numbering) follows this filtered list so what you see is what you type. With the
-  // activity sort on, cameras currently in motion are floated to the front of that same list.
+  // "Favourites only" is an ephemeral grid filter (not persisted); it sits alongside the group
+  // filter and the two are mutually exclusive.
+  const [favOnly, setFavOnly] = useState(false);
+
+  // Active group (or favourites) filters which cameras the grid shows; everything else (quick
+  // switch, number keys, tile numbering) follows this filtered list so what you see is what you
+  // type. With the activity sort on, cameras currently in motion are floated to the front.
   const cameras = useMemo(() => {
-    const base = visibleCameras(allCameras, settings.groups, settings.activeGroup);
+    const base = favOnly
+      ? favoriteCameras(allCameras, settings.favorites)
+      : visibleCameras(allCameras, settings.groups, settings.activeGroup);
     return settings.gridSort === 'activity' ? sortByActivity(base, motion) : base;
-  }, [allCameras, settings.groups, settings.activeGroup, settings.gridSort, motion]);
+  }, [allCameras, favOnly, settings.favorites, settings.groups, settings.activeGroup, settings.gridSort, motion]);
 
   const [showSwitch, setShowSwitch] = useState(false);
   const motionLog = useMotionLogStore((s) => s.log);
@@ -160,12 +166,21 @@ function LiveScreen() {
   const setActiveGroup = useCallback(
     (groupId: string | null) => {
       useUiStore.getState().setLastViewed(null);
+      setFavOnly(false);
       setPreferredIdx(0);
       focusIdx.current = -1;
       updateSettings({ activeGroup: groupId, page: 0 });
     },
     [updateSettings],
   );
+
+  const showFavourites = useCallback(() => {
+    useUiStore.getState().setLastViewed(null);
+    setFavOnly(true);
+    setPreferredIdx(0);
+    focusIdx.current = -1;
+    updateSettings({ activeGroup: null, page: 0 });
+  }, [updateSettings]);
 
   useRemote((evt) => {
     if (!screenFocused || showSwitch) return;
@@ -254,24 +269,35 @@ function LiveScreen() {
           focusIdx.current = -1;
         }}
       />
-      {settings.groups.length > 0 ? (
+      {settings.groups.length > 0 || settings.favorites.length > 0 ? (
         <View style={styles.groupBar}>
           <ChipRow>
             <Chip
               label="All"
               icon="grid"
-              selected={!groupFilterActive}
+              selected={!groupFilterActive && !favOnly}
               onPress={() => setActiveGroup(null)}
               onFocus={() => (focusIdx.current = -1)}
               count={allCameras.length}
               accessibilityLabel="Show all cameras"
             />
+            {settings.favorites.length > 0 ? (
+              <Chip
+                label="Favourites"
+                icon="star"
+                selected={favOnly}
+                count={favoriteCameras(allCameras, settings.favorites).length}
+                onPress={showFavourites}
+                onFocus={() => (focusIdx.current = -1)}
+                accessibilityLabel="Show favourite cameras"
+              />
+            ) : null}
             {settings.groups.map((g) => (
               <Chip
                 key={g.id}
                 label={g.name}
                 icon="folder-outline"
-                selected={settings.activeGroup === g.id}
+                selected={!favOnly && settings.activeGroup === g.id}
                 count={groupCameraCount(g, allCameras)}
                 onPress={() => setActiveGroup(g.id)}
                 onFocus={() => (focusIdx.current = -1)}

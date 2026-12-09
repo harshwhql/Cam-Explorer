@@ -52,6 +52,13 @@ export function visibleCameras(
   return cameras.filter((c) => ids.has(c.id));
 }
 
+/** Cameras marked as favourites, preserving the incoming (arranged) order. */
+export function favoriteCameras(cameras: Camera[], favorites: readonly string[]): Camera[] {
+  if (favorites.length === 0) return [];
+  const favs = new Set(favorites);
+  return cameras.filter((c) => favs.has(c.id));
+}
+
 /** How many of a group's cameras still exist among the given cameras. */
 export function groupCameraCount(group: CameraGroup, cameras: Camera[]): number {
   const present = new Set(cameras.map((c) => c.id));

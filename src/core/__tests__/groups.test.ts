@@ -1,6 +1,7 @@
 import {
   addGroup,
   clampActiveGroup,
+  favoriteCameras,
   GROUP_ID_RE,
   groupCameraCount,
   MAX_GROUP_NAME,
@@ -63,6 +64,18 @@ describe('visibleCameras', () => {
   it('ignores group members that no longer exist', () => {
     const g: CameraGroup[] = [{ id: 'g1', name: 'x', cameraIds: ['d1:1', 'd9:9'] }];
     expect(visibleCameras(cameras, g, 'g1').map((c) => c.id)).toEqual(['d1:1']);
+  });
+});
+
+describe('favoriteCameras', () => {
+  it('keeps only favourites, in the incoming order', () => {
+    expect(favoriteCameras(cameras, ['d1:3', 'd1:1']).map((c) => c.id)).toEqual(['d1:1', 'd1:3']);
+  });
+  it('is empty when there are no favourites', () => {
+    expect(favoriteCameras(cameras, [])).toEqual([]);
+  });
+  it('ignores favourite ids that no longer exist', () => {
+    expect(favoriteCameras(cameras, ['d1:2', 'gone']).map((c) => c.id)).toEqual(['d1:2']);
   });
 });
 
