@@ -14,7 +14,7 @@ import { favoriteCameras, groupCameraCount, visibleCameras } from '@/core/groups
 import { GRID_LAYOUTS, clampPage, gridShape, pageCount, pageItems, pickLiveIds, snapshotIntervalMs, stepPage } from '@/core/layout';
 import { livePriority, motionOrder, type MotionMap } from '@/core/motion';
 import { lastMotionByCamera, recentMotionCount } from '@/core/motionLog';
-import { cameraIdsWithActivity } from '@/core/activityStats';
+import { cameraIdsWithActivity, eventsWithin } from '@/core/activityStats';
 import type { Camera, GridLayout } from '@/core/types';
 import { useAppActive, useNow, useScreenFocused } from '@/hooks/lifecycle';
 import { useCameras } from '@/hooks/useCameras';
@@ -58,18 +58,25 @@ function LiveScreen() {
   // Active group (or favourites) filters which cameras the grid shows; everything else (quick
   // switch, number keys, tile numbering) follows this filtered list so what you see is what you
   // type. With the activity sort on, cameras currently in motion are floated to the front.
+  // The favourites filter only applies while there are favourites; if the last one is unstarred
+  // (e.g. from the full-screen view) the grid falls back to "All" instead of showing nothing.
+  const favActive = favOnly && settings.favorites.length > 0;
   const cameras = useMemo(() => {
-    const base = favOnly
+    const base = favActive
       ? favoriteCameras(allCameras, settings.favorites)
       : visibleCameras(allCameras, settings.groups, settings.activeGroup);
     return settings.gridSort === 'activity' ? sortByActivity(base, motion) : base;
-  }, [allCameras, favOnly, settings.favorites, settings.groups, settings.activeGroup, settings.gridSort, motion]);
+  }, [allCameras, favActive, settings.favorites, settings.groups, settings.activeGroup, settings.gridSort, motion]);
 
   const [showSwitch, setShowSwitch] = useState(false);
   const motionLog = useMotionLogStore((s) => s.log);
   const nowTick = useNow(30000);
   const recentMotion = useMemo(() => recentMotionCount(motionLog, nowTick, RECENT_WINDOW_MS), [motionLog, nowTick]);
-  const recentCameraIds = useMemo(() => cameraIdsWithActivity(motionLog), [motionLog]);
+  // Only cameras active in the last hour lead the switcher's "Recently active" section.
+  const recentCameraIds = useMemo(
+    () => cameraIdsWithActivity(eventsWithin(motionLog, nowTick, RECENT_WINDOW_MS)),
+    [motionLog, nowTick],
+  );
   const lastSeenById = useMemo(() => lastMotionByCamera(motionLog), [motionLog]);
   const lastSeenLabel = useCallback(
     (id: string): string | undefined => {
@@ -275,7 +282,7 @@ function LiveScreen() {
             <Chip
               label="All"
               icon="grid"
-              selected={!groupFilterActive && !favOnly}
+              selected={!groupFilterActive && !favActive}
               onPress={() => setActiveGroup(null)}
               onFocus={() => (focusIdx.current = -1)}
               count={allCameras.length}
@@ -285,7 +292,7 @@ function LiveScreen() {
               <Chip
                 label="Favourites"
                 icon="star"
-                selected={favOnly}
+                selected={favActive}
                 count={favoriteCameras(allCameras, settings.favorites).length}
                 onPress={showFavourites}
                 onFocus={() => (focusIdx.current = -1)}
@@ -297,7 +304,7 @@ function LiveScreen() {
                 key={g.id}
                 label={g.name}
                 icon="folder-outline"
-                selected={!favOnly && settings.activeGroup === g.id}
+                selected={!favActive && settings.activeGroup === g.id}
                 count={groupCameraCount(g, allCameras)}
                 onPress={() => setActiveGroup(g.id)}
                 onFocus={() => (focusIdx.current = -1)}

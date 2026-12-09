@@ -30,9 +30,10 @@ function HealthScreen() {
   const [reportOpen, setReportOpen] = useState(false);
 
   const report = useMemo(
-    () => buildHealthReport(list, now, { hour24: clock24h, seconds: showSeconds }),
-    // `now` ticks every 10s (useNow), so the report timestamp stays fresh while the panel is open.
-    [list, clock24h, showSeconds, now],
+    // Only build the report while its panel is open; `now` ticks every 10s (useNow) so the
+    // timestamp stays fresh while shown, without rebuilding for a hidden panel.
+    () => (reportOpen ? buildHealthReport(list, now, { hour24: clock24h, seconds: showSeconds }) : ''),
+    [reportOpen, list, clock24h, showSeconds, now],
   );
 
   const shareReport = async () => {

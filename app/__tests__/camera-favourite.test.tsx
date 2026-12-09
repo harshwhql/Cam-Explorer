@@ -40,3 +40,24 @@ it('stars and unstars the camera from the full-screen controls', async () => {
   await fireEvent.press(screen.getByLabelText('Remove favourite'));
   await waitFor(() => expect(useAppStore.getState().settings.favorites).not.toContain('nvr1:1'));
 });
+
+it('double-tap on the video toggles 2× zoom, then back to fit', async () => {
+  await renderRouter('./app', { initialUrl: '/camera/nvr1:1' });
+  await waitFor(() => expect(screen.getByText('Gate')).toBeTruthy());
+
+  const video = screen.getByLabelText('Gate live');
+  const tap = { nativeEvent: { locationX: 600, locationY: 1000 } };
+  const zoomOf = () => screen.getAllByTestId('rtsp-player').map((n) => n.props.zoom as number);
+
+  expect(zoomOf()).not.toContain(2);
+
+  // Two quick taps near the same point → 2× zoom (the player receives zoom=2).
+  await fireEvent.press(video, tap);
+  await fireEvent.press(video, tap);
+  await waitFor(() => expect(zoomOf()).toContain(2));
+
+  // A second double-tap returns to fit.
+  await fireEvent.press(video, tap);
+  await fireEvent.press(video, tap);
+  await waitFor(() => expect(zoomOf()).not.toContain(2));
+});

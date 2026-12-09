@@ -55,8 +55,9 @@ export default function ActivityScreen() {
   }, [windowed, activeFilter]);
 
   const report = useMemo(
-    () => buildActivityReport(log, now, clock, (id) => byId.get(id)?.name, windowMs),
-    [log, now, clock, byId, windowMs],
+    // Only build the report while its panel is open (the list already drives on-screen updates).
+    () => (reportOpen ? buildActivityReport(log, now, clock, (id) => byId.get(id)?.name, windowMs) : ''),
+    [reportOpen, log, now, clock, byId, windowMs],
   );
 
   const nameOf = (id: string) => byId.get(id)?.name ?? 'Camera removed';
