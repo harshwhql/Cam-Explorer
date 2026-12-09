@@ -2,7 +2,16 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { buildActivityReport, cameraIdsWithActivity, eventsForCamera, summarizeActivity } from '@/core/activityStats';
+import {
+  ACTIVITY_WINDOWS,
+  DEFAULT_ACTIVITY_WINDOW_MS,
+  buildActivityReport,
+  cameraIdsWithActivity,
+  eventsForCamera,
+  eventsWithin,
+  summarizeActivity,
+  windowLabel,
+} from '@/core/activityStats';
 import { formatDuration, formatRelative } from '@/core/format';
 import { recentFirst, type MotionEvent } from '@/core/motionLog';
 import type { Camera } from '@/core/types';
@@ -26,23 +35,27 @@ export default function ActivityScreen() {
   const now = useNow(15000);
 
   const [filter, setFilter] = useState<string | null>(null);
+  const [windowMs, setWindowMs] = useState(DEFAULT_ACTIVITY_WINDOW_MS);
   const [reportOpen, setReportOpen] = useState(false);
 
   const byId = useMemo(() => new Map(cameras.map((c) => [c.id, c] as const)), [cameras]);
-  const summary = useMemo(() => summarizeActivity(log, now), [log, now]);
-  const filterIds = useMemo(() => cameraIdsWithActivity(log), [log]);
+  // Everything on this screen is scoped to the chosen window, so counts, chips and the list agree.
+  const windowed = useMemo(() => eventsWithin(log, now, windowMs), [log, now, windowMs]);
+  const summary = useMemo(() => summarizeActivity(log, now, windowMs), [log, now, windowMs]);
+  const filterIds = useMemo(() => cameraIdsWithActivity(windowed), [windowed]);
+  const windowText = windowLabel(windowMs);
 
-  // Clear a stale filter if that camera has aged out of the log.
+  // Clear a stale filter if that camera has aged out of the window.
   const activeFilter = filter && filterIds.includes(filter) ? filter : null;
 
   const events = useMemo(() => {
-    const src = activeFilter ? eventsForCamera(log, activeFilter) : log;
+    const src = activeFilter ? eventsForCamera(windowed, activeFilter) : windowed;
     return recentFirst(src).slice(0, 150);
-  }, [log, activeFilter]);
+  }, [windowed, activeFilter]);
 
   const report = useMemo(
-    () => buildActivityReport(log, now, clock, (id) => byId.get(id)?.name),
-    [log, now, clock, byId],
+    () => buildActivityReport(log, now, clock, (id) => byId.get(id)?.name, windowMs),
+    [log, now, clock, byId, windowMs],
   );
 
   const nameOf = (id: string) => byId.get(id)?.name ?? 'Camera removed';
@@ -87,8 +100,20 @@ export default function ActivityScreen() {
         </View>
       ) : (
         <>
+          <ChipRow style={styles.windows}>
+            {ACTIVITY_WINDOWS.map((w) => (
+              <Chip
+                key={w.label}
+                label={w.label}
+                selected={windowMs === w.ms}
+                onPress={() => setWindowMs(w.ms)}
+                accessibilityLabel={`Show the last ${w.label}`}
+              />
+            ))}
+          </ChipRow>
+
           <Card style={styles.stats}>
-            <Stat value={String(summary.total)} label="in 24 h" />
+            <Stat value={String(summary.total)} label={`in ${windowText}`} />
             <View style={styles.statDivider} />
             <Stat value={String(summary.perCamera.length)} label={summary.perCamera.length === 1 ? 'camera' : 'cameras'} />
             <View style={styles.statDivider} />
@@ -119,7 +144,7 @@ export default function ActivityScreen() {
           ) : null}
 
           {events.length === 0 ? (
-            <Text style={styles.noneHere}>No motion from this camera in the last 24 hours.</Text>
+            <Text style={styles.noneHere}>No motion in the last {windowText}.</Text>
           ) : (
             events.map((e, i) => (
               <ActivityRow key={e.id} event={e} camera={byId.get(e.cameraId)} now={now} clock={clock} first={i === 0} />
@@ -134,7 +159,7 @@ export default function ActivityScreen() {
             <Icon name="file-document-outline" size={22} color={colors.accent} />
             <Text style={styles.reportTitle}>Activity report</Text>
           </View>
-          <Text style={styles.reportHint}>Last 24 hours — camera names and counts only, stored on this device.</Text>
+          <Text style={styles.reportHint}>Last {windowText} — camera names and counts only, stored on this device.</Text>
           <TextInput
             style={styles.reportText}
             value={report}
@@ -231,6 +256,7 @@ const styles = StyleSheet.create({
   statValueSmall: { fontSize: type.subtitle },
   statLabel: { color: colors.textDim, fontSize: type.caption, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' },
   statDivider: { width: 1, alignSelf: 'stretch', marginVertical: space.xs, backgroundColor: colors.border },
+  windows: { marginHorizontal: -space.xs, marginBottom: space.sm },
   filters: { marginHorizontal: -space.xs },
   noneHere: { color: colors.textDim, fontSize: type.label, paddingVertical: space.lg, textAlign: 'center' },
   row: {

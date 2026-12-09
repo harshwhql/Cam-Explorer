@@ -1,8 +1,11 @@
 import {
+  ACTIVITY_WINDOWS,
   buildActivityReport,
   cameraIdsWithActivity,
   eventsForCamera,
+  eventsWithin,
   summarizeActivity,
+  windowLabel,
 } from '../activityStats';
 import type { MotionEvent } from '../motionLog';
 
@@ -71,6 +74,35 @@ describe('cameraIdsWithActivity / eventsForCamera', () => {
     const log = [ev('nvr1:1', 2 * HOUR, 30_000), ev('nvr1:2', 10 * MIN, 30_000)];
     expect(eventsForCamera(log, 'nvr1:2')).toHaveLength(1);
     expect(eventsForCamera(log, 'nvr1:2')[0]!.cameraId).toBe('nvr1:2');
+  });
+});
+
+describe('eventsWithin / windowLabel / ACTIVITY_WINDOWS', () => {
+  it('keeps only episodes started within the window', () => {
+    const log = [ev('nvr1:1', 30 * HOUR, 30_000), ev('nvr1:2', 40 * MIN, 30_000), ev('nvr1:1', 10 * MIN, null)];
+    expect(eventsWithin(log, NOW, 1 * HOUR)).toHaveLength(2); // 40 min + 10 min, not the 30 h one
+    expect(eventsWithin(log, NOW, 24 * HOUR)).toHaveLength(2);
+    expect(eventsWithin(log, NOW, 7 * 24 * HOUR)).toHaveLength(3);
+  });
+
+  it('preserves log order (not sorted)', () => {
+    const log = [ev('nvr1:1', 10 * MIN, 1), ev('nvr1:2', 40 * MIN, 1)];
+    expect(eventsWithin(log, NOW, 24 * HOUR).map((e) => e.cameraId)).toEqual(['nvr1:1', 'nvr1:2']);
+  });
+
+  it('labels windows as hours, then whole days past 24 h', () => {
+    expect(windowLabel(1 * HOUR)).toBe('1 h');
+    expect(windowLabel(24 * HOUR)).toBe('24 h');
+    expect(windowLabel(7 * 24 * HOUR)).toBe('7 d');
+    expect(windowLabel(6 * HOUR)).toBe('6 h');
+  });
+
+  it('offers 1 h / 24 h / 7 d presets, shortest first', () => {
+    expect(ACTIVITY_WINDOWS.map((w) => w.label)).toEqual(['1 h', '24 h', '7 d']);
+    for (let i = 1; i < ACTIVITY_WINDOWS.length; i++) {
+      expect(ACTIVITY_WINDOWS[i]!.ms).toBeGreaterThan(ACTIVITY_WINDOWS[i - 1]!.ms);
+    }
+    expect(ACTIVITY_WINDOWS.every((w) => windowLabel(w.ms) === w.label)).toBe(true);
   });
 });
 

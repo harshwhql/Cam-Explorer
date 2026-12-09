@@ -28,6 +28,31 @@ export interface ActivitySummary {
 
 export const DEFAULT_ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+export interface ActivityWindow {
+  label: string;
+  ms: number;
+}
+
+/** The time windows offered on the activity screen, shortest first. */
+export const ACTIVITY_WINDOWS: ActivityWindow[] = [
+  { label: '1 h', ms: 60 * 60 * 1000 },
+  { label: '24 h', ms: DEFAULT_ACTIVITY_WINDOW_MS },
+  { label: '7 d', ms: 7 * 24 * 60 * 60 * 1000 },
+];
+
+/** Human label for a window length: whole days past 24 h ("7 d"), otherwise hours ("1 h", "24 h"). */
+export function windowLabel(windowMs: number): string {
+  const h = Math.round(windowMs / 3_600_000);
+  if (h >= 48 && h % 24 === 0) return `${h / 24} d`;
+  return h === 1 ? '1 h' : `${h} h`;
+}
+
+/** Episodes whose start falls within the last `windowMs` (unsorted; preserves log order). */
+export function eventsWithin(log: MotionEvent[], now: number, windowMs = DEFAULT_ACTIVITY_WINDOW_MS): MotionEvent[] {
+  const windowStart = now - windowMs;
+  return log.filter((e) => e.start >= windowStart);
+}
+
 /** Milliseconds a single episode spent in motion inside [windowStart, now]. */
 function activeWithin(event: MotionEvent, windowStart: number, now: number): number {
   const end = event.end ?? now;
@@ -82,11 +107,6 @@ function stamp(ms: number, clock: ClockOptions): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${formatClock(ms, clock)}`;
 }
 
-function hoursLabel(windowMs: number): string {
-  const h = Math.round(windowMs / 3_600_000);
-  return h === 24 ? '24 h' : h === 1 ? '1 h' : `${h} h`;
-}
-
 /**
  * A plain-text activity report for sharing/keeping. `nameOf` resolves a camera id to a label;
  * unknown ids fall back to "Camera removed". Lists what moved, how often and for how long —
@@ -99,7 +119,7 @@ export function buildActivityReport(
   nameOf: (cameraId: string) => string | undefined,
   windowMs = DEFAULT_ACTIVITY_WINDOW_MS,
 ): string {
-  const header = `CamExplorer — recent activity\n${stamp(now, clock)} · last ${hoursLabel(windowMs)}`;
+  const header = `CamExplorer — recent activity\n${stamp(now, clock)} · last ${windowLabel(windowMs)}`;
   const s = summarizeActivity(log, now, windowMs);
   if (s.total === 0) return `${header}\n\nNo motion recorded in this window.`;
 

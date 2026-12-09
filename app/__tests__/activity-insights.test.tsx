@@ -68,6 +68,28 @@ describe('activity insights', () => {
     await waitFor(() => expect(screen.getAllByLabelText('Open Cam 2')).toHaveLength(2));
   });
 
+  it('narrows the list to the chosen time window', async () => {
+    await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
+    const now = Date.now();
+    await AsyncStorage.setItem(
+      MOTIONLOG_KEY,
+      wrap([
+        { cameraId: 'nvr1:2', start: now - 3 * 60 * 60_000, end: now - 3 * 60 * 60_000 + 30_000 }, // 3 h ago
+        { cameraId: 'nvr1:4', start: now - 5 * 60_000, end: now - 4 * 60_000 }, // 5 min ago
+      ]),
+    );
+    await bootActivity();
+
+    // 24 h (default) shows both cameras.
+    expect(screen.getByLabelText('Open Cam 2')).toBeTruthy();
+    expect(screen.getByLabelText('Open Cam 4')).toBeTruthy();
+
+    // Switch to the last hour → the 3 h-old Cam 2 episode drops out.
+    await fireEvent.press(screen.getByLabelText('Show the last 1 h'));
+    await waitFor(() => expect(screen.queryByLabelText('Open Cam 2')).toBeNull());
+    expect(screen.getByLabelText('Open Cam 4')).toBeTruthy();
+  });
+
   it('opens a shareable report listing the busiest camera', async () => {
     await AsyncStorage.setItem(DEVICES_KEY, wrap([nvr]));
     const now = Date.now();
