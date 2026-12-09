@@ -98,7 +98,7 @@ The app shows the full guide under **Settings → Viewing away from home**.
 | Grid | ‹ › in the top bar | CH+ / CH− | Next / previous page |
 | Full screen | ‹ › buttons | ◀ ▶ | Previous / next camera |
 | Full screen | Sound button | OK | Sound on/off |
-| Full screen | Pinch / drag, zoom buttons | ▲ to zoom, arrows to move, OK zoom more | Digital zoom |
+| Full screen | Pinch / drag, double-tap, zoom buttons | ▲ to zoom, arrows to move, OK zoom more | Digital zoom (double-tap zooms 2× on that spot) |
 | Full screen | Star button (`f` on web) | ▼ → Favourite | Star / unstar this camera |
 | Anywhere | — | Number keys | Jump to camera N |
 | Full screen | Recordings button | ▼ → Recordings | Timeline playback (◀ ▶ 1 min, CH± 10 min, ⏪ ⏩ events) |

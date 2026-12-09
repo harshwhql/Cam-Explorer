@@ -42,6 +42,22 @@ export function pinchZoom(start: ZoomState, startDistance: number, distance: num
   return clampZoom({ ...start, zoom: start.zoom * (distance / startDistance) });
 }
 
+/**
+ * Zoom to `targetZoom` centred on a tap point (pixels within a `width`×`height` view), so the
+ * tapped detail moves toward the middle. Used for double-tap zoom.
+ */
+export function zoomToPoint(targetZoom: number, px: number, py: number, width: number, height: number): ZoomState {
+  if (width <= 0 || height <= 0) return NO_ZOOM;
+  const nx = clamp((px / width) * 2 - 1, -1, 1);
+  const ny = clamp((py / height) * 2 - 1, -1, 1);
+  return clampZoom({ zoom: targetZoom, x: nx, y: ny });
+}
+
+/** Double-tap behaviour: when already zoomed, reset to fit; otherwise zoom to `level` at the tap. */
+export function toggleZoomAt(z: ZoomState, level: number, px: number, py: number, width: number, height: number): ZoomState {
+  return z.zoom > 1.001 ? NO_ZOOM : zoomToPoint(level, px, py, width, height);
+}
+
 /** Finger drag in pixels → normalised pan, so the picture follows the finger. */
 export function dragPan(start: ZoomState, dxPx: number, dyPx: number, width: number, height: number): ZoomState {
   if (start.zoom <= 1 || width <= 0 || height <= 0) return start;

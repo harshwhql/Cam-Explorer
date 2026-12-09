@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { BackHandler, type GestureResponderEvent, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PtzPad } from '@/components/PtzPad';
@@ -12,7 +12,7 @@ import { toggleFavorite } from '@/core/arrange';
 import { stepIndex } from '@/core/layout';
 import { addPreset, nextFreeSlot, presetsFor, removePreset, renamePreset, setPresetsFor } from '@/core/presets';
 import type { PtzCode } from '@/core/dahua';
-import { NO_ZOOM, PAN_STEP, dragPan, panBy, pinchZoom, stepZoom, type ZoomState } from '@/core/zoom';
+import { NO_ZOOM, PAN_STEP, dragPan, panBy, pinchZoom, stepZoom, toggleZoomAt, type ZoomState } from '@/core/zoom';
 import { useAppActive, usePip } from '@/hooks/lifecycle';
 import { useDigitKeys } from '@/hooks/useDigitKeys';
 import { sourceForCamera, useCameras } from '@/hooks/useCameras';
@@ -46,6 +46,7 @@ export default function CameraScreen() {
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [zoom, setZoom] = useState<ZoomState>(NO_ZOOM);
   const zoomRef = useRef(zoom);
+  const lastTap = useRef({ t: 0, x: 0, y: 0 });
   const { width, height } = useWindowDimensions();
   const viewSize = useRef({ width, height });
   useEffect(() => {
@@ -372,8 +373,21 @@ export default function CameraScreen() {
     );
   }
 
-  const onPress = () => {
+  const onPress = (e?: GestureResponderEvent) => {
     if (ptzMode || actionBar) return;
+    // Touch: a quick second tap near the first toggles 2× zoom centred on that spot.
+    if (!isTV && e) {
+      const { locationX, locationY } = e.nativeEvent;
+      const now = Date.now();
+      const prev = lastTap.current;
+      if (now - prev.t < 280 && Math.hypot(locationX - prev.x, locationY - prev.y) < 40) {
+        lastTap.current = { t: 0, x: 0, y: 0 };
+        const { width: vw, height: vh } = viewSize.current;
+        changeZoom(toggleZoomAt(zoomRef.current, 2, locationX, locationY, vw, vh));
+        return;
+      }
+      lastTap.current = { t: now, x: locationX, y: locationY };
+    }
     if (state.phase === 'failed' && state.errorCode !== 'auth') {
       retryNow();
       poke();
